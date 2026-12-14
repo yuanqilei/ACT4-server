@@ -3,6 +3,8 @@ package com.dylan.net;
 import com.dylan.game.InventoryService;
 import com.dylan.pvf.GameScripts;
 import com.dylan.pvf.script.ItemScript;
+import com.dylan.pvf.script.QuestRewardType;
+import com.dylan.pvf.script.QuestScript;
 import com.dylan.store.GameStore;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -274,6 +276,166 @@ public class NativeGmRegression {
                         "{\"characNo\":" + characNo + ",\"job\":9,\"firstGrow\":0,\"secondGrow\":0}",
                         "超出允许范围");
 
+                // ---------------- 技能 ----------------
+                check(((List<?>) status.get("nativePages")).contains("skills"), "nativePages 含 skills");
+                check(((List<?>) status.get("nativePages")).contains("quest"), "nativePages 含 quest");
+                var skills = ok("/api/skills", "{\"characNo\":" + characNo + "}");
+                List<Map<String, Object>> skillRows =
+                        (List<Map<String, Object>>) skills.get("rows");
+                java.util.Set<Integer> usedSkillSlots = new java.util.HashSet<>();
+                for (Map<String, Object> r : skillRows) {
+                    usedSkillSlots.add(((Number) r.get("slot")).intValue());
+                }
+                if (!skillRows.isEmpty()) {
+                    Map<String, Object> first = skillRows.get(0);
+                    int sSlot = ((Number) first.get("slot")).intValue();
+                    int sIdx = ((Number) first.get("skillIndex")).intValue();
+                    int oldLevel = ((Number) first.get("level")).intValue();
+                    int newLevel = oldLevel == 1 ? 2 : 1;
+                    ok("/api/skills/set", "{\"characNo\":" + characNo + ",\"slot\":" + sSlot
+                            + ",\"skillIndex\":" + sIdx + ",\"level\":" + newLevel + "}");
+                    var after = ok("/api/skills", "{\"characNo\":" + characNo + "}");
+                    boolean found = false;
+                    for (Map<String, Object> r : (List<Map<String, Object>>) after.get("rows")) {
+                        if (((Number) r.get("slot")).intValue() == sSlot) {
+                            found = ((Number) r.get("skillIndex")).intValue() == sIdx
+                                    && ((Number) r.get("level")).intValue() == newLevel;
+                        }
+                    }
+                    check(found, "技能等级应保存");
+                    reject("/api/skills/set", "{\"characNo\":" + characNo + ",\"slot\":" + sSlot
+                            + ",\"skillIndex\":" + (sIdx + 1) + ",\"level\":1}",
+                            "槽位技能与请求不一致");
+                }
+                int freeSkillSlot = -1;
+                for (int i = 0; i < 222; i++) {
+                    if (!usedSkillSlots.contains(i)) {
+                        freeSkillSlot = i;
+                        break;
+                    }
+                }
+                if (freeSkillSlot >= 0 && scripts.skills() != null
+                        && !scripts.skills().entries(1).isEmpty()) {
+                    int idx = scripts.skills().entries(1).keySet().iterator().next();
+                    ok("/api/skills/set", "{\"characNo\":" + characNo + ",\"slot\":" + freeSkillSlot
+                            + ",\"skillIndex\":" + idx + ",\"level\":1}");
+                    ok("/api/skills/set", "{\"characNo\":" + characNo + ",\"slot\":" + freeSkillSlot
+                            + ",\"skillIndex\":" + idx + ",\"level\":0}");
+                    reject("/api/skills/set", "{\"characNo\":" + characNo + ",\"slot\":"
+                            + freeSkillSlot + ",\"skillIndex\":" + idx + ",\"level\":0}",
+                            "本来就是空的");
+                }
+                reject("/api/skills/set", "{\"characNo\":" + characNo + ",\"slot\":999,"
+                        + "\"skillIndex\":1,\"level\":1}", "超出允许范围");
+                reject("/api/skills/set", "{\"characNo\":" + characNo + ",\"slot\":0,"
+                        + "\"skillIndex\":1,\"level\":256}", "超出允许范围");
+                store.gm().markPresent(characNo, "GmTestRole", mId);
+                reject("/api/skills/set", "{\"characNo\":" + characNo + ",\"slot\":0,"
+                        + "\"skillIndex\":1,\"level\":1}", "正在游戏中");
+                store.gm().clearPresence(characNo);
+
+                // ---------------- 任务 ----------------
+                QuestScript forceQuest = null;
+                QuestScript clearQuest = null;
+                QuestScript matQuest = null;
+                for (QuestScript q : scripts.quests().values()) {
+                    if (forceQuest == null && q.id() > 0) {
+                        forceQuest = q;
+                    }
+                    if (clearQuest == null && q.exposedByNpc() && !q.isRepeatable()
+                            && q.rewardType() == QuestRewardType.ITEM
+                            && q.checkPossible(10, 1, 2, 0, 0)) {
+                        clearQuest = q;
+                    }
+                    if (matQuest == null) {
+                        for (QuestScript.Objective o : q.seekingObjectives()) {
+                            if (o.itemId() > 2 && scripts.item(o.itemId()).isPresent()) {
+                                matQuest = q;
+                                break;
+                            }
+                        }
+                    }
+                }
+                check(forceQuest != null, "PVF 中找不到可测试任务");
+                check(clearQuest != null, "找不到符合 10 级/职业 1/一转 2 的可通关任务");
+                check(matQuest != null, "找不到带收集材料的任务");
+
+                var q0 = ok("/api/quests", "{\"characNo\":" + characNo + "}");
+                check(((Number) q0.get("clearedCount")).intValue() == 0, "初始已完成任务应为 0");
+
+                // 塞一个进行中任务，验证读取/进度清零/强制完成
+                try (var c = java.sql.DriverManager.getConnection(url);
+                     var ps = c.prepareStatement("UPDATE new_charac_quest SET play_1 = ?,"
+                             + " play_1_trigger = 123 WHERE charac_no = ?")) {
+                    ps.setInt(1, forceQuest.id());
+                    ps.setInt(2, characNo);
+                    ps.executeUpdate();
+                }
+                var q1 = ok("/api/quests", "{\"characNo\":" + characNo + "}");
+                boolean listed = false;
+                for (Map<String, Object> r : (List<Map<String, Object>>) q1.get("running")) {
+                    if (((Number) r.get("questId")).intValue() == forceQuest.id()
+                            && ((Number) r.get("trigger")).longValue() == 123
+                            && r.containsKey("materials")) {
+                        listed = true;
+                    }
+                }
+                check(listed, "进行中任务应出现在任务列表");
+                var ready = ok("/api/quests/ready", "{\"characNo\":" + characNo
+                        + ",\"ids\":[" + forceQuest.id() + "]}");
+                check(((List<?>) ready.get("readied")).size() == 1, "任务应被标记可交");
+                var notRunning = ok("/api/quests/ready", "{\"characNo\":" + characNo
+                        + ",\"ids\":[29999]}");
+                check(((List<?>) notRunning.get("notRunning")).size() == 1,
+                        "不在进行中的任务应回 notRunning");
+
+                // 标成已通关（不要求进行中）
+                try (var c = java.sql.DriverManager.getConnection(url);
+                     var ps = c.prepareStatement("UPDATE new_charac_quest SET play_2 = ?,"
+                             + " play_2_trigger = 0 WHERE charac_no = ?")) {
+                    ps.setInt(1, clearQuest.id());
+                    ps.setInt(2, characNo);
+                    ps.executeUpdate();
+                }
+                var cleared = ok("/api/quests/clear", "{\"characNo\":" + characNo
+                        + ",\"ids\":[" + clearQuest.id() + "],\"all\":false}");
+                check(((List<?>) cleared.get("cleared")).size() == 1, "任务应写入完成标记");
+                var q2 = ok("/api/quests", "{\"characNo\":" + characNo + "}");
+                check(((Number) q2.get("clearedCount")).intValue() >= 1, "已完成计数应增加");
+                reject("/api/quests/clear", "{\"characNo\":" + characNo
+                        + ",\"ids\":[29999],\"all\":false}", "任务不存在");
+
+                // 强制完成：移出进行中 + 写完成标记
+                var forced = ok("/api/quests/force", "{\"characNo\":" + characNo
+                        + ",\"ids\":[" + forceQuest.id() + "]}");
+                check(((List<?>) forced.get("released")).size() == 1, "任务应移出进行中");
+                var q3 = ok("/api/quests", "{\"characNo\":" + characNo + "}");
+                boolean stillRunning = false;
+                for (Map<String, Object> r : (List<Map<String, Object>>) q3.get("running")) {
+                    if (((Number) r.get("questId")).intValue() == forceQuest.id()) {
+                        stillRunning = true;
+                    }
+                }
+                check(!stillRunning, "强制完成后不应还在进行中");
+                reject("/api/quests/force", "{\"characNo\":" + characNo + ",\"ids\":[29999]}",
+                        "任务不存在");
+
+                // 按缺失材料补发邮箱
+                try (var c = java.sql.DriverManager.getConnection(url);
+                     var ps = c.prepareStatement("UPDATE new_charac_quest SET play_3 = ?,"
+                             + " play_3_trigger = 0 WHERE charac_no = ?")) {
+                    ps.setInt(1, matQuest.id());
+                    ps.setInt(2, characNo);
+                    ps.executeUpdate();
+                }
+                var mats = ok("/api/quests/materials", "{\"characNo\":" + characNo + "}");
+                check(!((List<?>) mats.get("sent")).isEmpty(), "应按缺口补发材料邮件");
+
+                store.gm().markPresent(characNo, "GmTestRole", mId);
+                reject("/api/quests/ready", "{\"characNo\":" + characNo
+                        + ",\"ids\":[" + forceQuest.id() + "]}", "正在游戏中");
+                store.gm().clearPresence(characNo);
+
                 // 写前备份已生成且带 COMPLETE
                 long backups;
                 try (var stream = Files.list(tmp.resolve("backups"))) {
@@ -283,9 +445,10 @@ public class NativeGmRegression {
                             .count();
                 }
                 check(backups >= 4, "应生成写前备份，实际 " + backups);
-                System.out.println("PASS native GM inventory + character: read, add/merge, equip edit, "
-                        + "delete, validation, ownership, online guard, level/sp/money/cera/winpoint/"
-                        + "fatigue/class, backups=" + backups);
+                System.out.println("PASS native GM inventory+character+skills+quests: read, add/merge, "
+                        + "equip edit, delete, validation, ownership, online guard, level/sp/money/cera/"
+                        + "winpoint/fatigue/class, skill set, quest ready/clear/force/materials, "
+                        + "backups=" + backups);
             }
             passed = true;
         } finally {

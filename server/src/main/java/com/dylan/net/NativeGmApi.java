@@ -13,6 +13,8 @@ final class NativeGmApi {
     private final GatewayData data;
     private final NativeGmInventory inventory;
     private final NativeGmCharacter characterAdmin;
+    private final NativeGmSkill skillAdmin;
+    private final NativeGmQuest questAdmin;
 
     /** 业务校验失败：消息可以直接回给 GM 客户端。 */
     static final class Reject extends RuntimeException {
@@ -27,6 +29,8 @@ final class NativeGmApi {
         this.data=data;
         this.inventory=new NativeGmInventory(store,scripts,data);
         this.characterAdmin=new NativeGmCharacter(store,scripts,data);
+        this.skillAdmin=new NativeGmSkill(store,scripts,data);
+        this.questAdmin=new NativeGmQuest(store,scripts,data);
     }
 
     static int number(JsonObject body,String key,int max) {
@@ -46,7 +50,7 @@ final class NativeGmApi {
             case "/api/status" -> Map.of("ok",true,"dbReady",true,"accountsOnly",true,
                     "nativeGm",true,"serverUp",true,"gamePort",ServerConfig.PORT,
                     "autoDetect",true,"inGameCount",com.dylan.game.SessionRegistry.playing().size(),
-                    "nativePages",List.of("inventory","character"));
+                    "nativePages",List.of("inventory","character","skills","quest"));
             case "/api/log" -> Map.of("log",List.of());
             case "/api/accounts" -> Map.of("ok",true,"rows",query(
                     "SELECT m_id AS id,user_id AS user,cera AS points FROM member_info ORDER BY m_id DESC LIMIT 1000",0));
@@ -59,6 +63,13 @@ final class NativeGmApi {
             case "/api/character/winpoint" -> characterAdmin.winPoint(body);
             case "/api/character/fatigue" -> characterAdmin.fatigue(body);
             case "/api/character/class" -> characterAdmin.characterClass(body);
+            case "/api/skills" -> skillAdmin.skills(body);
+            case "/api/skills/set" -> skillAdmin.set(body);
+            case "/api/quests" -> questAdmin.quests(body);
+            case "/api/quests/ready" -> questAdmin.ready(body);
+            case "/api/quests/clear" -> questAdmin.clear(body);
+            case "/api/quests/force" -> questAdmin.force(body);
+            case "/api/quests/materials" -> questAdmin.materials(body);
             case "/api/codes" -> registrations(body);
             case "/api/inventory" -> inventory.inventory(body);
             case "/api/bag/send", "/api/give" -> inventory.add(body);
