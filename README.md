@@ -13,3 +13,4 @@
 
 Windows 在仓库根目录运行 `pwsh -File ./server/package.ps1`。默认使用 server/.maven-cache 隔离依赖，可通过 -Maven 指定 mvn.cmd 绝对路径。成功后检查 JAR 内的清单、初始化类、角色服务及 SQLite 驱动，并输出 SHA256。
 只构建不含登录器生成的 GM 客户端时，可使用 [独立版构建](gm/README.md)，无需原版控制台 EXE。
+需要在不引用原控制台时生成登录器，可用 [本地模板版](gm/README.md)；需自备三份模板，输出明文 INI。

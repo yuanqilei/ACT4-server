@@ -1,4 +1,6 @@
-﻿param([switch]$CoreOnly)
+﻿param([switch]$CoreOnly,[string]$TemplateDir)
+if($CoreOnly -and $TemplateDir){throw 'Choose one build mode'}
+if($TemplateDir){$TemplateDir=(Resolve-Path -LiteralPath $TemplateDir -ErrorAction Stop).Path}
 Set-Location -LiteralPath $PSScriptRoot
 [void](mkdir -Force modified)
 $ErrorActionPreference='Stop'
@@ -11,6 +13,14 @@ foreach($k in (ls web -File -Name | Where-Object { $_ -match '\.(js|css|html|ico
 if($CoreOnly){
  $a+='/define:CORE_ONLY'
  $out='modified/GM-Core.exe'
+}elseif($TemplateDir){
+ $a+='/define:LOCAL_TEMPLATE','TemplateBuilder.cs'
+ foreach($n in '仙人60启动器.exe','仙人60启动器.exe.config','a4popuppatch.dll'){
+  $file=Get-Item -LiteralPath (Join-Path $TemplateDir $n)
+  if(!$file.Length){throw "Empty template: $n"}
+  $a+="/resource:$($file.FullName),template.$n"
+ }
+ $out='modified/GM-Template.exe'
 }else{
  $a+='/r:A4ServerConsole.exe','/resource:A4ServerConsole.exe,A4ServerConsole'
  $out='modified/GM.exe'

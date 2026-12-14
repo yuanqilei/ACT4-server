@@ -4,7 +4,7 @@ using System.Linq;
 using System.Reflection;
 using System.Windows.Forms;
 using System.Drawing;
-#if !CORE_ONLY
+#if !CORE_ONLY && !LOCAL_TEMPLATE
 using A4ServerConsole.Models;
 using A4ServerConsole.Services;
 #endif
@@ -45,6 +45,10 @@ class Bundle{
  c.PublicIp=ip.Text.Trim();if(Uri.CheckHostName(c.PublicIp)==UriHostNameType.Unknown||string.IsNullOrWhiteSpace(name.Text)||path.Text=="")throw new Exception("请检查地址、服务器名和输出目录。");
  c.IsPublicMode=c.PublicIp!="127.0.0.1";c.GatewayPort=Port(gw.Text);c.EntrancePort=Port(entry.Text);
  c.LauncherRegion=region.Text;c.LauncherServerName=name.Text;c.LauncherServerState=state.Text;c.LauncherTelecomRegions=telecom.Text;c.LauncherNetcomRegions=netcom.Text;c.LauncherServerList=list.Text;c.LinkWebsite=site.Text;c.LinkService=service.Text;
+#if LOCAL_TEMPLATE
+ if(LauncherBuilder.GetExistingOutputFiles(path.Text).Length>0)throw new IOException("模板版不覆盖已有文件，请另选空目录。");
+ if(!test && MessageBox.Show(f,"将生成明文 launcher.ini，配置可被修改。继续？","本地模板",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+#endif
  bool exists=LauncherBuilder.GetExistingOutputFiles(path.Text).Length>0;
  if(exists&&(test||MessageBox.Show(f,"目录中已有登录器，备份后覆盖？","确认",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes))return;
  var result=LauncherBuilder.Build(c,path.Text,exists);if(!result.Success)throw new Exception(result.Message);
