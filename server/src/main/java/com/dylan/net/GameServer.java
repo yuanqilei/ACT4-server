@@ -72,6 +72,10 @@ public final class GameServer {
     }
 
     public void run() throws InterruptedException {
+        run(() -> {});
+    }
+
+    void run(Runnable ready) throws InterruptedException {
         announceSource();
 
         com.dylan.net.entrance.EntranceService entrance = null;
@@ -141,6 +145,7 @@ public final class GameServer {
             com.dylan.game.AdminCommandPoller.start(store);
             // 在线每日重置：到疲劳恢复点给在线玩家重置疲劳/每日任务/每日券（官方 TimerFatigueReset）
             com.dylan.game.DailyResetService.start();
+            ready.run();
             server.closeFuture().sync();
         } finally {
             if (entrance != null) {
