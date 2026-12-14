@@ -3,7 +3,6 @@ package com.dylan.net;
 import com.dylan.game.MailService;
 import com.dylan.pvf.GameScripts;
 import com.dylan.store.GameStore;
-import com.dylan.store.blob.ItemArray;
 import com.google.gson.*;
 import java.sql.*;
 import java.util.*;
@@ -12,16 +11,30 @@ final class NativeGmApi {
     private final GameStore store;
     private final GameScripts scripts;
     private final GatewayData data;
+    private final NativeGmInventory inventory;
+
+    /** 业务校验失败：消息可以直接回给 GM 客户端。 */
+    static final class Reject extends RuntimeException {
+        Reject(String message) {
+            super(message);
+        }
+    }
 
     NativeGmApi(GameStore store, GameScripts scripts, GatewayData data) {
         this.store=store;
         this.scripts=scripts;
         this.data=data;
+        this.inventory=new NativeGmInventory(store,scripts,data);
     }
 
-    private static int number(JsonObject body,String key,int max) {
-        int value=body.get(key).getAsBigDecimal().intValueExact();
-        if(value<1 || value>max) throw new IllegalArgumentException();
+    static int number(JsonObject body,String key,int max) {
+        int value;
+        try {
+            value=body.get(key).getAsBigDecimal().intValueExact();
+        } catch (RuntimeException e) {
+            throw new Reject("参数 "+key+" 不是有效整数");
+        }
+        if(value<1 || value>max) throw new Reject("参数 "+key+" 超出允许范围");
         return value;
     }
 
@@ -29,14 +42,18 @@ final class NativeGmApi {
         return switch(path) {
             case "/api/csrf" -> Map.of("authenticated",true,"csrfToken","desktop");
             case "/api/status" -> Map.of("ok",true,"dbReady",true,"accountsOnly",true,
-                    "nativeGm",true,"serverUp",true,"gamePort",ServerConfig.PORT);
+                    "nativeGm",true,"serverUp",true,"gamePort",ServerConfig.PORT,
+                    "autoDetect",true,"inGameCount",com.dylan.game.SessionRegistry.playing().size(),
+                    "nativePages",List.of("inventory"));
             case "/api/log" -> Map.of("log",List.of());
             case "/api/accounts" -> Map.of("ok",true,"rows",query(
                     "SELECT m_id AS id,user_id AS user,cera AS points FROM member_info ORDER BY m_id DESC LIMIT 1000",0));
             case "/api/characters" -> Map.of("ok",true,"characters",roles(0));
             case "/api/character" -> roles(number(body,"characNo",Integer.MAX_VALUE)).getFirst();
             case "/api/codes" -> registrations(body);
-            case "/api/inventory" -> inventory(number(body,"characNo",Integer.MAX_VALUE));
+            case "/api/inventory" -> inventory.inventory(body);
+            case "/api/bag/send", "/api/give" -> inventory.add(body);
+            case "/api/inventory/edit" -> inventory.edit(body);
             case "/api/native/item" -> {
                 int id=number(body,"itemId",Integer.MAX_VALUE);
                 var item=scripts.item(id).orElseThrow();
@@ -118,26 +135,6 @@ final class NativeGmApi {
             CASE WHEN used_at=0 AND used_by='' THEN '未使用' ELSE '已注册' END AS status
             FROM gw.cdkey WHERE kind='register' ORDER BY created_at DESC,rowid DESC LIMIT 1000
             """,0));
-    }
-
-    private void append(List<Object> rows,String type,ItemArray bag) {
-        for(int i=0;i<bag.slots();i++) {
-            var item=bag.get(i);
-            if(item==null || item.itemId()==0) continue;
-            var script=scripts==null?null:scripts.item((int)item.itemId()).orElse(null);
-            rows.add(Map.of("type",type,"slot",i,"itemId",item.itemId(),
-                    "name",script==null?"":scripts.itemName(script.id()),
-                    "count",script!=null && script.isStackableItem()?item.addInfo():1));
-        }
-    }
-
-    private Object inventory(int id) throws SQLException {
-        if(roles(id).isEmpty()) throw new IllegalArgumentException();
-        var inv=store.inventory().loadInventory(id).orElseThrow();
-        var rows=new ArrayList<Object>();
-        append(rows,"背包",inv.inventory());
-        append(rows,"穿戴",inv.equipslot());
-        return Map.of("ok",true,"rows",rows);
     }
 
     private Object mail(JsonObject b) throws SQLException {

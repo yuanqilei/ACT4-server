@@ -197,46 +197,64 @@ async function refreshStatus(silent) {
 }
 
 function mountNativeGM(){
-  const box=$('#roleActions');
-  box.innerHTML='<button class="btn" id="nativeRead">查看背包与穿戴</button><p>邮件发放 · 普通堆叠物品</p><input id="nativeItem" type="number" min="1" placeholder="物品 ID"><input type="number" min="1" max="9999" value="1" id="nativeQty" aria-label="数量"><button class="btn btn-primary" id="nativeSend">核对并发放</button>';
-  const view=document.createElement('div');
-  view.className='panel xr';view.hidden=true;
-  $('.page[data-page="accounts"]').append(view);
+  if($('#nativeWrite'))return;
+  const panel=document.createElement('div');
+  panel.className='panel xr';panel.id='nativeWrite';
+  panel.innerHTML=`<h3>Java 原生 GM · 物品写入</h3>
+    <p class="muted">先在上方选中角色。写入背包要求角色已小退到角色选择界面（角色在游戏中会被拒绝）；每次写入前自动备份整库。</p>
+    <div class="xr-controls">
+      <label>物品 ID <input id="nativeItem" type="number" min="1"></label>
+      <label>数量 <input id="nativeQty" type="number" min="1" max="9999" value="1"></label>
+      <label>强化 +<input id="nativeEnhance" type="number" min="0" max="31" value="0"></label>
+      <label>耐久 <input id="nativeEndurance" type="number" min="0" value="0"></label>
+      <button class="btn" id="nativeBag" type="button">写入背包</button>
+      <button class="btn btn-primary" id="nativeSend" type="button">核对并邮件发放</button>
+    </div>
+    <div class="muted" id="nativeResult"></div>`;
+  $('.page[data-page="accounts"]').append(panel);
   let busy=false;
-  for(const btn of box.querySelectorAll('button'))btn.onclick=async()=>{
+  const doWrite=async(kind)=>{
     const id=state.characterId, role=state.characters.find(c=>c.characNo===id);
     if(!role||busy)return;
+    const itemId=Number($('#nativeItem').value), count=Number($('#nativeQty').value);
+    const enhance=Number($('#nativeEnhance').value||0), endurance=Number($('#nativeEndurance').value||0);
+    if(!Number.isSafeInteger(itemId)||itemId<1||!Number.isSafeInteger(count)||count<1||count>9999
+      ||!Number.isSafeInteger(enhance)||enhance<0||enhance>31
+      ||!Number.isSafeInteger(endurance)||endurance<0||endurance>65535){
+      toast('请核对物品 ID、数量和强化/耐久数值','error');return;
+    }
     busy=true;
     try{
-      if(btn.id==='nativeRead'){
-        const data=await post('/api/inventory',{characNo:id});
-        if(!data.ok)throw Error(data.error);
-        if(id!==state.characterId)return;
-        view.hidden=false;
-        const heading=document.createElement('h3');
-        heading.textContent=role.name+' · 存档快照（在线变化可能尚未保存）';
-        const table=document.createElement('table');
-        view.replaceChildren(heading,table);
-        for(const values of [['位置','槽位','物品 ID','名称','数量'],...data.rows.map(r=>[r.type,r.slot,r.itemId,r.name,r.count])]){
-          const row=table.insertRow();for(const value of values)row.insertCell().textContent=value;
-        }
+      const info=await post('/api/native/item',{itemId});
+      if(!info.ok)throw Error(info.error);
+      if(id!==state.characterId||!confirm((kind==='bag'?'写入背包':'邮件发放')+' → '+role.name
+        +'（角色 ID '+id+'）：'+info.name+' #'+itemId+' × '+count
+        +(kind==='bag'?'，强化 +'+enhance+'，耐久 '+endurance:'')+'？'))return;
+      if(kind==='bag'){
+        const v=await post('/api/bag/send',{characNo:id,itemId,count,enhance,endurance});
+        if(!v.ok)throw Error(v.error);
+        toast(v.message||'已写入背包','ok');
+        $('#nativeResult').textContent=v.message||'';
+        if(state.page==='inventory')refreshInventory();
       }else{
-        const itemId=Number($('#nativeItem').value), count=Number($('#nativeQty').value);
-        if(!Number.isSafeInteger(itemId)||itemId<1||!Number.isSafeInteger(count)||count<1||count>9999)throw Error('请核对物品 ID 和数量');
-        const info=await post('/api/native/item',{itemId});
-        if(!info.ok)throw Error(info.error);
-        if(id!==state.characterId||!confirm('发给 '+role.name+'（角色 ID '+id+'）：'+info.name+' #'+itemId+' × '+count+'？'))return;
         const v=await post('/api/mail/send',{characNo:id,itemId,count});
         if(!v.ok)throw Error(v.error);
         toast('已写入邮件 #'+v.postalId,'ok');
+        $('#nativeResult').textContent='邮件 #'+v.postalId+' 已写入';
       }
     }catch(e){toast(e.message,'error')}finally{busy=false}
   };
-  $('#characterSelect').addEventListener('change',()=>{view.hidden=true});
+  $('#nativeBag').onclick=()=>doWrite('bag');
+  $('#nativeSend').onclick=()=>doWrite('mail');
 }
 
 function renderPills() {
-  if(state.status?.nativeGm){$('#pills').textContent='Java 原生 GM · 账号与角色 · 存档查看 · 邮件发放';return;}
+  if(state.status?.nativeGm){
+    $('#pills').textContent='Java 原生 GM · 本机 TLS · 背包与穿戴';
+    const tg=$('#shutToggle');
+    if(tg){tg.disabled=true;tg.classList.add('active');tg.textContent='自动识别小退 ✓';}
+    return;
+  }
   if (state.status?.accountsOnly) {
     $('#pills').textContent='独立账号版 · 角色只读 · 邀请码可管理';
     return;
@@ -889,7 +907,8 @@ function renderContainerChips() {
   const inv = state.inventory;
   const chips = CONTAINERS.map(([id, label]) =>
     `<button class="chip${inv.container === id ? ' active' : ''}" data-container="${id}">${esc(label)}</button>`);
-  chips.push(`<button class="chip${inv.container === MAILBOX_CONTAINER ? ' active' : ''}" data-container="${MAILBOX_CONTAINER}">邮箱</button>`);
+  if(!state.status?.nativeGm)
+    chips.push(`<button class="chip${inv.container === MAILBOX_CONTAINER ? ' active' : ''}" data-container="${MAILBOX_CONTAINER}">邮箱</button>`);
   $('#containerChips').innerHTML = chips.join('');
 }
 
@@ -1840,6 +1859,15 @@ async function boot() {
   await refreshCharacters(true);
   renderOverview();
   if(state.status?.accountsOnly){
+    if(state.status?.nativeGm){
+      const pages=new Set(['accounts','reg',...(state.status.nativePages||[])]);
+      for(const b of $$('.nav-item'))if(!pages.has(b.dataset.page))b.style.display='none';
+      for(const b of $$('#subNav .nav-item'))if(!pages.has(b.dataset.page))b.style.display='none';
+      for(const b of $$('#roleActions [data-page]'))if(!pages.has(b.dataset.page))b.style.display='none';
+      mountNativeGM();
+      $('.nav-item[data-page="accounts"]').click();
+      return;
+    }
     for(const b of $$('.nav-item'))if(!['accounts','reg'].includes(b.dataset.page))b.style.display='none';
     $('#roleActions').parentElement.querySelector('h3').textContent='角色信息';
     $('#roleActions').style.display='none';
@@ -1909,7 +1937,7 @@ tabs.character.lastChild.textContent='角色属性'
 sub.prepend(tabs.character)
 for(const k of ['give','character','inventory','skills','quest']){
  const b=document.createElement('button')
- b.className='btn';b.textContent=tabs[k].lastChild.textContent
+ b.className='btn';b.dataset.page=k;b.textContent=tabs[k].lastChild.textContent
  b.onclick=()=>{if(currentCharacter()?.mId==uid&&uid!=null)tabs[k].click()}
  $('#roleActions').append(b)
 }

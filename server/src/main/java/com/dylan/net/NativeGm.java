@@ -100,6 +100,8 @@ final class NativeGm implements AutoCloseable {
                 Object response;
                 try {
                     response=api.call(request.get("path").getAsString(),request.getAsJsonObject("body"));
+                } catch(NativeGmApi.Reject ex) {
+                    response=Map.of("ok",false,"error",ex.getMessage()==null?"请求被拒绝":ex.getMessage());
                 } catch(Exception ex) { response=Map.of("ok",false,"error","请核对输入、角色状态和数据库"); }
                 write(out,response);
             }
