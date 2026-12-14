@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>仙人60 GM 工具</title>
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="icon.png" sizes="128x128">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <img class="brand-mark" src="icon.png" alt="">
+    <div>
+      <div class="brand-title">仙人60 GM</div>
+      <div class="brand-sub">桌面管理器</div>
+    </div>
+  </div>
+
+  <div class="pills" id="pills"></div>
+
+  <div class="topbar-right">
+    <button class="btn btn-ghost btn-tiny" id="shutToggle" type="button"
+      title="服务端在跑时，改数值 / 背包 / 转职这些要等角色不在游戏里才安全。新版服务端会自动识别（游戏里小退到选择界面即可，无需点任何开关）；本按钮只在旧版服务端（没有在线状态表）时才需要手动点。">已小退</button>
+    <span class="account-chip" id="accountChip" title="本工具只显示与操作这个账号的角色"></span>
+    <label class="char-picker">
+      <span>角色</span>
+      <select id="characterSelect"></select>
+    </label>
+    <button class="btn btn-ghost" id="logoutBtn" type="button" hidden>退出登录</button>
+  </div>
+</header>
+
+<div class="shell">
+  <nav class="nav" id="nav" aria-label="主导航">
+    <div class="nav-group">总览</div>
+    <button class="nav-item" data-page="overview"><span class="nav-ico"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></span>总览</button>
+    <button class="nav-item" data-page="character"><span class="nav-ico"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 21c0-3.6 3.1-6 7-6s7 2.4 7 6"/></svg></span>角色与货币</button>
+    <div class="nav-group">物品与发放</div>
+    <button class="nav-item" data-page="give"><span class="nav-ico"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></span>发放物品</button>
+    <button class="nav-item" data-page="inventory"><span class="nav-ico"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 001 1h12a1 1 0 001-1V8M10 12h4"/></svg></span>背包 / 穿戴</button>
+    <button class="nav-item" data-page="avatar"><span class="nav-ico"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.5 4.5L19 9l-3 3.5L16.5 17 12 14.5 7.5 17 8 12.5 5 9l4.5-1.5z"/></svg></span>时装</button>
+    <div class="nav-group">角色进度</div>
+    <button class="nav-item" data-page="skills"><span class="nav-ico"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg></span>技能</button>
+    <button class="nav-item" data-page="quest"><span class="nav-ico"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6v3H9z"/><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><path d="M9 12h6M9 16h4"/></svg></span>任务</button>
+    <div class="nav-group">系统</div>
+    <button class="nav-item" data-page="gmlist"><span class="nav-ico"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/><path d="M9 12l2 2 4-4"/></svg></span>GM 名单</button>
+    <button class="nav-item" data-page="commands"><span class="nav-ico"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10l2.5 2.5L7 15M12.5 15H17"/></svg></span>游戏内命令簿</button>
+    <button class="nav-item" data-page="environment"><span class="nav-ico"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/></svg></span>环境</button>
+<button class="nav-item" data-page="gift"><span class="nav-ico">礼</span>CDK 兑换码</button>
+<button class="nav-item" data-page="reg"><span class="nav-ico">注</span>账号注册码</button>
+  </nav>
+
+  <main class="content" id="content">
+
+    <section class="page" data-page="overview">
+      <h2>总览 <span class="muted ov-sub">（一屏看完：状态 / 当前角色 / 记录 / 复制 · 删除）</span></h2>
+      <div class="ov-body">
+        <div class="stat-strip" id="statusCards"></div>
+
+        <div class="grid-2 ov-row ov-fill">
+          <div class="panel">
+            <div class="panel-head">当前角色 <span class="muted">（右上角选中的那个）</span></div>
+            <div id="overviewCharacter" class="panel-body"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head">操作记录 <span class="muted">（最近 300 条，框内滚动）</span></div>
+            <div id="overviewLog" class="panel-body log-body ov-log"></div>
+          </div>
+        </div>
+
+        <div class="grid-2 ov-row">
+          <div class="panel">
+            <div class="panel-head">复制角色 <span class="muted">（同账号空槽位、新名字）</span></div>
+            <div class="panel-body">
+              <div class="toolbar">
+                <label class="inline-field">新角色名 <input type="text" id="copyCharName" size="16" placeholder="不能和现有角色重名"></label>
+                <button class="btn btn-primary" data-action="copy-character" title="源角色 = 右上角当前选中的那个；离线写库（要求服务端已停止）、写前自动备份；新角色要重新登录才会出现在选人列表">复制角色</button>
+              </div>
+              <p class="muted ov-note">源角色 = 右上角选中的那个；名字必须换（全局唯一）。离线写库、自动备份。</p>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-head">删除角色 <span class="muted">（不可撤销，写前自动备份）</span></div>
+            <div class="panel-body">
+              <div class="toolbar">
+                <label class="inline-field">角色
+                  <select id="deleteCharSelect" style="min-width:150px"></select>
+                </label>
+                <label class="inline-field">把名字打一遍 <input type="text" id="deleteCharName" size="10" placeholder="角色名" autocomplete="off"></label>
+                <button class="btn btn-danger" data-action="delete-character">删除</button>
+              </div>
+              <p class="muted ov-note" title="按角色表（背包 / 金库 / 穿戴 / 时装 / 技能 / 任务 / 通关记录）一起删；要求服务端已停止">
+                按角色表一起删（背包 / 穿戴 / 时装 / 技能 / 任务一并删）；要求服务端已停止。
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <details class="panel ov-rules">
+          <summary>写库的规矩<span class="muted">—— 点开看：什么时候要停服、改完什么时候生效</span></summary>
+          <div class="panel-body prose">
+            <p><b>发放物品可以不停服</b>：服务端在跑时，发放走<b>邮箱</b> —— 后端往邮件表追加一封
+               不过期的系统邮件（服务端自己背包满时也这么寄：礼包拆出的、商城买的都寄邮箱）。这张表只被
+               整行插入、单行改删，服务端不会拿内存整块覆盖它，所以运行中发是安全的。
+               角色<b>正在游戏中</b>时，服务端会在线把邮件推给他（<b>不用小退</b>，邮箱里直接能领、还会弹提醒）；
+               角色停在选择界面则进游戏后领取。<b>投递出去的邮件在「背包 / 穿戴」页底部的「邮箱」里查看/删除。</b></p>
+            <p><b>其余写操作（含改基础职业 / 转职）默认仍只在服务端停止时可用</b>：等级 / 经验 / SP / 金币 / 点券 / 决斗胜点 / 疲劳 / 改基础职业 / 转职、
+               背包与穿戴编辑、清背包、技能、任务、GM 名单、复制 / 删除角色 —— 这些改的是服务端内存里
+               拿着、存档时整块写回的数据，直写会被覆盖。</p>
+            <p><b>不停服的第二种做法：小退到选择界面</b>（2026-10-09 加，2026-10-10 起<b>自动识别</b>）。在游戏里小退到
+               【角色选择界面】（不要进入任何角色）后，服务端已经把背包 / 技能 / 数值这些整块数据<b>存好并释放</b>了。
+               <b>现在服务端会自己记录"角色在不在游戏里"</b>（库里一张在线状态表），所以本工具
+               <b>按角色自动判断</b>：你要改的角色不在游戏里就放行，直接点保存即可 —— <b>不用再点任何开关</b>。
+               角色一旦进游戏，写同一个角色又会被自动拒掉。</p>
+            <p class="muted">（只有一种例外：如果你换的是<b>旧版服务端 jar</b>（没有在线状态表），
+               工具无法自动判断 —— 那时顶栏会出现「已小退」手动开关，按老办法在游戏里小退后点开它即可。）</p>
+            <p>顺序（停服那条路）是「启动器【停止服务端】 → 桌面 GM 里改 →
+               启动器【启动服务端】 → 客户端重新选角」。这些写操作每次都会先自动备份整库到
+               <code>data\webgm-backups\</code>（服务端在跑时走 SQLite 自己的一致快照，不会备份到半截文件）。</p>
+            <p><b>时装例外</b>：时装在线发放是直接往装扮栏插一行（同样是追加，服务端
+               对这张表也只有整行插入 / 单行挪槽 / 单行删）。在线时别同时在游戏里买 / 合成时装 ——
+               挑的空槽可能和游戏里那件撞上。</p>
+            <p><b>改完什么时候生效</b>：<br>
+               ① <b>背包 / 金库 / 穿戴 / 时装 / 技能 / 任务</b> —— 这些在每次<b>选择角色</b>时由服务端重读，重新选角即生效；<br>
+               ② <b>等级 / 经验 / SP / 金币 / 点券 / 决斗胜点 / 疲劳 / 基础职业 / 转职</b> —— 角色表字段，重新选角时读；<br>
+               ③ <b>GM 名单</b> —— 服务端启动时装载（账号编号清单），改完要重启服务端；<br>
+               ④ <b>改基础职业</b> —— 写职业编号的同时<b>把转职清零、按新职业的初始技能重建技能表、按等级重算 SP</b>（等同"建一个该职业的新角色"），重新选角即生效；<br>
+               ⑤ <b>转职</b> —— 写转职值的同时<b>已经按新分支重建技能表、按等级重算 SP</b>（走服务端转职命令那套逻辑），重新选角即生效，<b>不需要</b>再进游戏敲 <code>#clear all skill</code>。（如果 PVF 没读到、重建失败，会退回"只写字节"并在回执里提示。）</p>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <section class="page" data-page="character">
+      <h2>角色与货币 <span class="muted ov-sub">（一屏看完：数值 / 经验条 / 一键紫装 / 角色详情 / 基础职业 · 转职）</span></h2>
+      <div class="ov-body">
+        <div class="panel">
+          <div class="panel-head">数值编辑 <span class="muted">（写库：服务端已停止，或服务端在跑但角色不在游戏里 —— 新版服务端自动识别）</span></div>
+          <div class="panel-body">
+            <div class="row-actions">
+              <button class="btn btn-primary" data-action="save-character" title="一次保存等级 / 累计经验 / SP / 金币 / 点券 / 决斗胜点里改过的项（等级变化时服务端会按经验表重算累计经验与 SP）">保存角色数据</button>
+              <button class="btn" data-action="recalc-level" title="把累计经验夹回当前等级的合法区间（[该级起点, 下一级起点) ）—— 只在经验被写歪 / 与等级不匹配时才会改动，正常值会提示“不用重算”；等级不变，不抹平本级已攒的经验">按等级重算累计经验</button>
+              <button class="btn" data-action="recover-fatigue" title="把 charac_stat 的疲劳 / 已用疲劳清零（回到满疲劳）">恢复疲劳</button>
+              <button class="btn btn-ghost" data-action="refresh-character">重新读取</button>
+            </div>
+            <div class="form-grid dense" id="characterForm" style="margin-top:8px"></div>
+            <div class="notice compact" id="characterHint" style="margin-top:8px">经验列存的是「升到该级的累计经验」：设等级会自动按服务端经验表填。</div>
+          </div>
+        </div>
+
+        <div class="grid-2 ov-row ov-fill">
+          <div class="panel ov-scroll-panel">
+            <div class="panel-head">
+              一键紫装
+              <span class="muted">（按转职与等级挑一套同等级稀有装备：武器 / 上衣 / 头肩 / 下装 / 鞋 / 腰带 / 项链 / 手镯 / 戒指 九件）</span>
+              <button class="btn btn-primary btn-tiny" data-action="loadout-preview"
+                title="材质与武器按该转职的当年搭配口径（狂战重甲+巨剑、剑魂轻甲+光剑、枪炮师重甲+手炮…）；某一项在该等级段没货时退回职业通用池">按转职与等级挑一套</button>
+            </div>
+            <div class="panel-body ov-scroll">
+              <div id="loadoutPanel"><div class="empty">点右上【按转职与等级挑一套】：从当前 PVF 里挑九件稀有（紫）装备，预览后一键发放（服务端在跑走邮箱、停了直写背包）。</div></div>
+            </div>
+          </div>
+
+          <div class="panel ov-scroll-panel">
+            <div class="panel-head">角色详情 <span class="muted">（职业 / 转职值 / 性别 / 副职业 / 角色与账号号）</span></div>
+            <div class="panel-body ov-scroll" id="characterDetails"></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            职业 / 转职
+            <span class="muted">（基础职业 → 一转 → 觉醒，一次保存；换基础职业后一转/觉醒列表自动换成该职业的）</span>
+          </div>
+          <div class="panel-body">
+            <div class="muted" style="margin-bottom:8px">当前：<span id="growNow" class="mono">—</span></div>
+            <div class="toolbar">
+              <label class="inline-field">基础职业 <select id="jobSelect"></select></label>
+              <label class="inline-field">一转 <select id="growFirst"></select></label>
+              <label class="inline-field">觉醒 <select id="growSecond">
+                <option value="0">未觉醒</option><option value="1">一次觉醒</option></select></label>
+              <button class="btn btn-primary" data-action="save-class">保存职业 / 转职</button>
+            </div>
+            <div class="notice compact" style="margin-top:8px">
+              保存会写职业编号 + 转职值，并按「最终职业 + 最终一转/觉醒」<b>整套重建技能表</b>、SP 按等级重算（等同服务端转职命令 / 建一个该职业的新角色）。<b>换基础职业时，一转与觉醒会清零</b>（旧分支在新职业上没有意义）—— 下拉里选好新职业的转职再一起保存即可。<b>不需要</b>再进游戏敲 <code>#clear all skill</code>。
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" data-page="give">
+      <h2>发放物品</h2>
+      <div class="give-toolbar">
+        <div class="toolbar">
+          <input type="search" id="itemQuery" placeholder="按 ID、名称或 PVF 路径搜索…（输入即搜）">
+          <label class="inline-field">Lv
+            <input type="number" id="itemMinLevel" class="lv-input" min="0" max="200" placeholder="最低">
+            -
+            <input type="number" id="itemMaxLevel" class="lv-input" min="0" max="200" placeholder="最高">
+          </label>
+          <label class="inline-field">品质
+            <select id="itemRarity">
+              <option value="-1">全部品质</option>
+              <option value="0">普通</option>
+              <option value="1">高级</option>
+              <option value="2">稀有</option>
+              <option value="3">神器</option>
+              <option value="4">史诗</option>
+              <option value="5">勇者</option>
+            </select>
+          </label>
+          <label class="inline-field" id="itemJobField" hidden>职业
+            <select id="itemJob"></select>
+          </label>
+          <label class="inline-field" id="itemSubtypeField" hidden><span id="itemSubtypeLabel">类型</span>
+            <select id="itemSubtype"></select>
+          </label>
+          <button class="btn btn-ghost" data-action="clear-catalog-filters" title="清掉搜索、等级、品质、职业与材质（分类保留）">清空</button>
+        </div>
+        <div class="muted" id="catalogMeta"></div>
+      </div>
+      <div class="give-split">
+        <div class="panel give-list">
+          <div class="panel-head">物品目录 <span class="muted">（左边挑分类与部位，点一行选中，悬停看详情）</span></div>
+          <div class="panel-body">
+            <nav class="cat-rail" id="kindChips" aria-label="物品分类与部位"></nav>
+            <div class="table-wrap" id="catalogTable"></div>
+            <div class="pager" id="catalogPager"></div>
+          </div>
+        </div>
+        <div class="panel give-side">
+          <div class="panel-head">发放设置 <span class="muted" id="giveMeta"></span></div>
+          <div class="panel-body" id="givePanel"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" data-page="inventory">
+      <h2>背包 / 穿戴</h2>
+      <div class="panel">
+        <div class="panel-head">
+          容器
+          <span class="muted" id="inventoryMeta"></span>
+          <button class="btn btn-ghost btn-tiny" data-action="refresh-inventory" style="margin-left:auto">刷新</button>
+        </div>
+        <div class="panel-body">
+          <div class="chips" id="containerChips" style="margin-bottom:10px"></div>
+          <div class="toolbar" style="margin-bottom:10px" id="invToolbar">
+            <input type="search" id="invQuery" placeholder="按 ID / 名称 / 槽位检索…（输入即滤）">
+            <label class="inline-field">品质 <select id="invRarity">
+              <option value="-1">全部</option><option value="0">普通</option><option value="1">高级</option>
+              <option value="2">稀有</option><option value="3">神器</option><option value="4">史诗</option>
+            </select></label>
+            <button class="btn btn-ghost" data-action="clear-inv-filters">清空筛选</button>
+          </div>
+          <div class="table-wrap" id="inventoryTable"></div>
+          <div class="row-actions" id="inventoryActions" style="margin-top:12px"></div>
+          <p class="muted ov-note" id="inventoryNote" style="display:none">以上是服务端在跑时投递进邮箱的邮件（不过期的系统邮件）：
+            角色在游戏中时服务端会在线推送（不用小退），否则进游戏后在邮箱里领取。
+            <b>发错东西导致游戏进不去时，用「删除」强行抹掉那封邮件</b>（写库放行即可，不必等邮件过期）。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" data-page="avatar">
+      <h2>时装</h2>
+      <div class="panel">
+        <div class="panel-head">时装背包 <span class="muted" id="avatarMeta"></span></div>
+        <div class="panel-body">
+          <div class="table-wrap" id="avatarTable"></div>
+          <div class="row-actions" style="margin-top:12px">
+            <button class="btn btn-ghost" data-action="refresh-avatar">刷新时装</button>
+          </div>
+          <p class="muted ov-note">时装发到装扮栏（「发放物品」页挑时装 → 发放）。服务端在跑时直接写装扮栏（在线可发）；
+            已停止时走离线写库、写前自动备份。<b>「属性词条」列可改</b>（就是脚本里可选的几条，下拉选 + 保存）。
+            改完重启服务端、重新选角生效。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" data-page="skills">
+      <h2>技能</h2>
+      <div class="panel">
+        <div class="panel-head">技能槽 <span class="muted">（222 槽：0-5 快捷栏 1、6-215 技能页、216-221 快捷栏 2；等级 0 = 未学）</span></div>
+        <div class="panel-body">
+          <div class="table-wrap" id="skillTable"></div>
+          <div class="row-actions" style="margin-top:12px">
+            <label class="inline-field">SP 余量 <input type="number" id="spInput" min="0" step="1"></label>
+            <button class="btn btn-primary" data-action="save-sp">保存 SP</button>
+            <button class="btn btn-ghost" data-action="refresh-skills">刷新技能</button>
+          </div>
+          <p class="muted ov-note" style="margin-top:8px">离线模式下按「槽位」改等级；完整的学习 / 洗点（SP 校验、前置技能）进游戏用
+            <b>#add skill &lt;技能号&gt; &lt;等级&gt;</b> / <b>#clear all skill</b>。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" data-page="quest">
+      <h2>任务</h2>
+      <div class="panel">
+        <div class="panel-head">进行中的任务 <span class="muted" id="questMeta"></span>
+          <span class="muted">（标记可交 = 进度清零：任务不消失，回游戏找 NPC 交付，奖励照常发）</span></div>
+        <div class="panel-body">
+          <div class="table-wrap" id="questTable"></div>
+          <div class="row-actions" style="margin-top:12px">
+            <button class="btn btn-primary" data-action="quest-ready">标记可交（选中）</button>
+            <button class="btn" data-action="quest-clear">标成已通关（选中）</button>
+            <button class="btn btn-ghost" data-action="quest-force">强制完成（选中，移出进行中）</button>
+            <button class="btn" data-action="quest-materials"
+              title="把进行中的收集类任务（[seeking]）需要的材料按缺口发放：已有多少扣多少，同名材料按各任务缺口累加；只补缺、不整发。服务端在跑时投邮箱，停了直写背包">一键补发任务材料（按缺口）</button>
+            <button class="btn btn-ghost" data-action="refresh-quest">刷新</button>
+          </div>
+          <p class="muted ov-note" style="margin-top:8px">「材料」列按服务端的 [seeking] 解析给出 需求（已有 / 缺）；【一键补发任务材料】只补缺口（同名材料跨任务累加）。
+            「标成已通关」只写完成标记、不发奖励（同游戏内 #clearquest）；已完成表只在选角时收 ——
+            改完要<b>重启服务端 + 重新选角</b>才看得到。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" data-page="gmlist">
+      <h2>GM 名单</h2>
+      <div class="panel">
+        <div class="panel-head">GM 名单 <span class="muted">（在名单里的账号进游戏名字带运营者标记；改完要重启服务端）</span></div>
+        <div class="panel-body">
+          <div class="table-wrap short" id="gmTable"></div>
+          <div class="row-actions" style="margin-top:12px">
+            <label class="inline-field">账号
+              <input type="text" id="gmAddId" list="gmAccountList" placeholder="账号名或账号编号，如 123456789" style="width:230px">
+              <datalist id="gmAccountList"></datalist>
+            </label>
+            <button class="btn btn-primary" data-action="gm-add">加入名单</button>
+            <button class="btn btn-danger" data-action="gm-remove">移出（选中）</button>
+            <button class="btn btn-ghost" data-action="refresh-gmlist">刷新</button>
+          </div>
+          <p class="muted ov-note" style="margin-top:8px">填<b>账号名</b>（如 <b>123456789</b>）或它的<b>账号编号</b>都行 —— 本包默认账号叫 123456789、它的账号编号是 1，别把名字当编号填。账号进游戏后敲 <b>#ehdgusrlwn</b> 开 GM 模式才认命令；GM 标记与公会徽章二选一。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" data-page="commands">
+      <h2>游戏内命令簿</h2>
+      <div class="panel">
+        <div class="panel-head">怎么用 <span class="muted">（GM 命令是游戏内聊天命令：进游戏 → 敲 #ehdgusrlwn 开 GM 模式 → 再敲命令）</span></div>
+        <div class="panel-body prose">
+          <p>这个版本没有外部 GM 端口 —— 命令要在<b>游戏内聊天框</b>敲。先把账号加进「GM 名单」（在 GM 名单页管理），
+             进游戏后输入 <b>#ehdgusrlwn</b> 开启 GM 模式（再敲一次关闭）。下面的命令一键复制。</p>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">命令一览 <span class="muted">（点一行复制；完整说明见仓库 GM命令.txt）</span></div>
+        <div class="panel-body">
+          <div class="table-wrap" id="commandTable"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" data-page="environment">
+      <h2>环境</h2>
+      <div class="panel">
+        <div class="panel-head">数据源 <span class="muted">（【应用】过的路径存 jar 旁 webgm-settings.json，下次启动自动用）</span></div>
+        <div class="panel-body">
+          <div class="form-grid" id="envForm"></div>
+          <div class="row-actions" style="margin-top:12px">
+            <button class="btn btn-primary" data-action="save-env">应用</button>
+            <button class="btn btn-ghost" data-action="reload-pvf">重新读取 PVF</button>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">操作记录 <span class="muted">（工具动作 + 写库记录）</span></div>
+        <div class="panel-body">
+          <div class="toolbar">
+            <button class="btn btn-ghost" data-action="refresh-status">刷新状态</button>
+          </div>
+          <div id="envLog" class="log-body" style="margin-top:10px"></div>
+        </div>
+      </div>
+    </section>
+
+<section class="page" data-page="gift"><h2>CDK 兑换码</h2><div class="panel"><div class="panel-head">批量管理 <span class="muted" id="note-gift"></span></div><div class="panel-body xr" id="xr-gift"><div class="xr-controls"><label>数量 <input data-f="n" type="number" value="10" min="1" max="1000"></label><label>物品 ID <input data-f="item" type="number" min="1"></label><label>件数 <input data-f="qty" type="number" value="1" min="1"></label><label>有效天数 <input data-f="days" type="number" value="30"></label><button class="btn btn-primary" data-x="generate">生成</button><button class="btn" data-x="list">刷新</button><button class="btn" data-x="export">导出未用码 TXT</button></div><div class="xr-controls"><input placeholder="粘贴或点击下方码" data-f="code" style="width:240px"><button class="btn btn-danger" data-x="revoke">作废</button><button class="btn" data-x="claim">给当前角色兑换</button><span class="muted">GM 代兑，非玩家输入窗口。待核对码不会再次发奖。</span></div><div class="muted" data-count></div><table><thead></thead><tbody></tbody></table></div></div></section>
+<section class="page" data-page="reg"><h2>账号注册码</h2><div class="panel"><div class="panel-head">批量管理 <span class="muted" id="note-reg"></span></div><div class="panel-body xr" id="xr-reg"><div class="xr-controls"><label>数量 <input data-f="n" type="number" value="10" min="1" max="1000"></label><button class="btn" data-x="toggle">切换强制邀请码</button><button class="btn btn-primary" data-x="generate">生成</button><button class="btn" data-x="list">刷新</button><button class="btn" data-x="export">导出未用码 TXT</button></div><div class="xr-controls"><input placeholder="粘贴或点击下方码" data-f="code" style="width:240px"><button class="btn btn-danger" data-x="revoke">作废</button></div><div class="muted" data-count></div><table><thead></thead><tbody></tbody></table></div></div></section>
+  </main>
+</div>
+
+<div class="statusbar">
+  <span id="statusText">就绪</span>
+  <span class="statusbar-right" id="statusRight"></span>
+</div>
+
+<div class="toast-host" id="toastHost"></div>
+<div class="hover-card" id="hoverCard"></div>
+<script src="app.js"></script><script src="codes.js"></script>
+</body>
+</html>

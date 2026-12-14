@@ -1,0 +1,17 @@
+# Never publish runtime state, credentials, or build output.
+**/target/
+**/logs/
+**/*.db
+**/*.db-wal
+**/*.db-shm
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.exe
+**/*.dll
+**/*.jar
+**/*.log
+**/*.bak*
+server/使用说明 - 副本.txt
+server/data/说明.txt
