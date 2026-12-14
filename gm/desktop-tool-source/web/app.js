@@ -196,7 +196,47 @@ async function refreshStatus(silent) {
   if (state.page === 'environment') { renderEnvForm(); renderEnvLog(); }
 }
 
+function mountNativeGM(){
+  const box=$('#roleActions');
+  box.innerHTML='<button class="btn" id="nativeRead">查看背包与穿戴</button><p>邮件发放 · 普通堆叠物品</p><input id="nativeItem" type="number" min="1" placeholder="物品 ID"><input type="number" min="1" max="9999" value="1" id="nativeQty" aria-label="数量"><button class="btn btn-primary" id="nativeSend">核对并发放</button>';
+  const view=document.createElement('div');
+  view.className='panel xr';view.hidden=true;
+  $('.page[data-page="accounts"]').append(view);
+  let busy=false;
+  for(const btn of box.querySelectorAll('button'))btn.onclick=async()=>{
+    const id=state.characterId, role=state.characters.find(c=>c.characNo===id);
+    if(!role||busy)return;
+    busy=true;
+    try{
+      if(btn.id==='nativeRead'){
+        const data=await post('/api/inventory',{characNo:id});
+        if(!data.ok)throw Error(data.error);
+        if(id!==state.characterId)return;
+        view.hidden=false;
+        const heading=document.createElement('h3');
+        heading.textContent=role.name+' · 存档快照（在线变化可能尚未保存）';
+        const table=document.createElement('table');
+        view.replaceChildren(heading,table);
+        for(const values of [['位置','槽位','物品 ID','名称','数量'],...data.rows.map(r=>[r.type,r.slot,r.itemId,r.name,r.count])]){
+          const row=table.insertRow();for(const value of values)row.insertCell().textContent=value;
+        }
+      }else{
+        const itemId=Number($('#nativeItem').value), count=Number($('#nativeQty').value);
+        if(!Number.isSafeInteger(itemId)||itemId<1||!Number.isSafeInteger(count)||count<1||count>9999)throw Error('请核对物品 ID 和数量');
+        const info=await post('/api/native/item',{itemId});
+        if(!info.ok)throw Error(info.error);
+        if(id!==state.characterId||!confirm('发给 '+role.name+'（角色 ID '+id+'）：'+info.name+' #'+itemId+' × '+count+'？'))return;
+        const v=await post('/api/mail/send',{characNo:id,itemId,count});
+        if(!v.ok)throw Error(v.error);
+        toast('已写入邮件 #'+v.postalId,'ok');
+      }
+    }catch(e){toast(e.message,'error')}finally{busy=false}
+  };
+  $('#characterSelect').addEventListener('change',()=>{view.hidden=true});
+}
+
 function renderPills() {
+  if(state.status?.nativeGm){$('#pills').textContent='Java 原生 GM · 账号与角色 · 存档查看 · 邮件发放';return;}
   if (state.status?.accountsOnly) {
     $('#pills').textContent='独立账号版 · 角色只读 · 邀请码可管理';
     return;
@@ -253,6 +293,7 @@ function renderPills() {
 }
 
 function renderStatusbar() {
+  if(state.status?.nativeGm){$("#statusRight").textContent="Java 原生 GM · 本机 TLS";return;}
   if(state.status?.accountsOnly){ $("#statusRight").textContent="账号版 · 不提供物品发放或角色修改"; return; }
   const s = state.status;
   if (!s) return;

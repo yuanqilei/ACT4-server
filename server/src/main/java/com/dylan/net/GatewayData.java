@@ -27,7 +27,7 @@ final class GatewayData {
         }
     }
 
-    private Connection open() throws SQLException {
+    Connection open() throws SQLException {
         Connection c = DriverManager.getConnection(game);
         try (var q = c.prepareStatement("ATTACH DATABASE ? AS gw")) {
             q.setString(1,dir.resolve("gateway.db").toString());

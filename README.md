@@ -47,7 +47,11 @@ Windows 在仓库根目录运行 `pwsh -File ./server/package.ps1`。默认使�
 
 ### GM
 
-完整管理功能需要 [Windows GM 桥接组件](gm/README.md)，管理器客户端单独放在游戏服外。未安装桥接组件不影响 Java 游戏服和登录网关。原 java -jar 入口保持不变，不自动启动这些管理功能。
+**Java 原生 GM（第一阶段）**：用 JDK 25 运行新版独立窗口，游戏服就绪后点击「启动 Java GM」，设置 8–128 位管理密码。在新版 GM-Core.exe 连接 127.0.0.1:60760，核对并填写本次窗口显示的 GM SHA256 指纹。每次开启使用新的临时证书，旧指纹不可复用。请勿将本机管理端口暴露到公网。服务端要求 JDK 包含 keytool，打包时 Maven 会引入 Gson。
+
+客户端从 gm/desktop-tool-source 运行 pwsh -File ./build.ps1 -CoreOnly 构建。此组合无需 A4ServerConsole.dll、A4GmTool.Core.dll 或 GMBridge.exe。提供最近 1000 个账号、角色查询、注册邀请码管理、背包及穿戴存档查询、按物品 ID 核对名称并给指定角色寄送普通堆叠物品。只读存档不代表在线即时状态。发放成功表示邮件已写库，不表示已领取；连接中断时先核对再重试。
+
+原生接口仅在开服时可用；不支持直接修改装备、技能任务、活动 CDK 等完整功能。使用「兼容桥接」前先关闭 Java GM，两者共用一个端口。完整管理功能需要 [Windows GM 桥接组件](gm/README.md)，管理器客户端单独放在游戏服外。未安装桥接组件不影响 Java 游戏服和登录网关。原 java -jar 入口保持不变，不自动启动这些管理功能。
 
 ### 验证
 
