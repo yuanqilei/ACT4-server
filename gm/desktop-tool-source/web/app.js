@@ -197,6 +197,10 @@ async function refreshStatus(silent) {
 }
 
 function renderPills() {
+  if (state.status?.accountsOnly) {
+    $('#pills').textContent='独立账号版 · 角色只读 · 邀请码可管理';
+    return;
+  }
   const s = state.status;
   if (!s) return;
   const pill = (kind, label, value) => `<span class="pill ${kind}"><span class="dot"></span>${esc(label)} <b>${esc(value)}</b></span>`;
@@ -249,6 +253,7 @@ function renderPills() {
 }
 
 function renderStatusbar() {
+  if(state.status?.accountsOnly){ $("#statusRight").textContent="账号版 · 不提供物品发放或角色修改"; return; }
   const s = state.status;
   if (!s) return;
   const scope = s.accountId > 0 ? `只看账号「${s.account || s.accountId}」` : '未限定账号（显示全部）';
@@ -321,6 +326,7 @@ async function refreshCharacterDetail() {
 }
 
 function renderOverview() {
+  if(state.status?.accountsOnly)return;
   const s = state.status;
   const cards = [];
   const stat = (k, v, mono) => `<div class="stat"><span class="k">${esc(k)}</span><span class="v${mono ? ' mono' : ''}" title="${esc(v)}">${esc(v)}</span></div>`;
@@ -1792,6 +1798,14 @@ async function boot() {
   await refreshStatus(true);
   await refreshCharacters(true);
   renderOverview();
+  if(state.status?.accountsOnly){
+    for(const b of $$('.nav-item'))if(!['accounts','reg'].includes(b.dataset.page))b.style.display='none';
+    $('#roleActions').parentElement.querySelector('h3').textContent='角色信息';
+    $('#roleActions').style.display='none';
+    $('#subNav').style.display='none';
+    $('.nav-item[data-page="accounts"]').click();
+    return;
+  }
   renderCommands();
   // 目录在后台构建 —— 轮询到就绪为止
   const pollCatalog = setInterval(async () => {

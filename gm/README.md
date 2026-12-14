@@ -45,3 +45,14 @@ Windows、PowerShell 7、.NET Framework 4.8 和带 Roslyn 的 .NET SDK。以下�
 启动游戏服完成首次建库后，在窗口点“启动 GM 接口”，输入至少 8 位的独立管理密码。使用 GM 管理器连接 127.0.0.1:60760，核对 GM 指纹。该组件只监听本机，远程管理需另行使用可信加密隧道。重启接口须重新输入密码。证书在 gm-bridge 下，由 Windows 当前用户保护，勿上传。正常停服后可重新启动接口做离线管理，重新开服前须关闭离线接口。
 
 桥接组件仅保留原 A4GmTool.Core 作为业务依赖。配置和邀请码管理已由仓库源码实现，直接使用 Java 网关初始化的 gateway.db。升级时请用干净输出目录，旧输出中残留的 A4ServerConsole.dll 无需部署。直链地址仅保存到 data/gm-update-url.txt。完整旧控制台与新窗口不可同时操作同一个服务端。旧直链更新设置不等于 Java 网关已经实现更新分发。
+
+## 账号版桥接（无原版 A4 程序集）
+
+从 gm 目录运行：
+
+    pwsh -File ./console-addon-source/compile.ps1 -AccountsOnly
+    pwsh -File ./desktop-tool-source/build.ps1 -CoreOnly
+
+桥接依赖使用上面的 stage 清单，但无需 A4GmTool.Core、A4ServerConsole 或游戏资源。将 localtest/accounts/gm-bridge 作为独立目录部署在 Java 运行目录下，勿与完整版混装。客户端使用本次构建的 GM-Core.exe。先由 Java 网关初始化数据库。
+
+支持 TLS 管理员登录、最近 1000 个账号、关联角色只读查询、邀请码生成/作废和注册开关。角色修改、装备、背包、发放、活动和 GM 命令不在此版本内，服务端拒绝这些请求。需要这些功能时仍用 -Bridge 完整版。

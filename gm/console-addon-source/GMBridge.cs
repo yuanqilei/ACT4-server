@@ -36,7 +36,9 @@ internal static class GMBridge {
                 ClientDir = Path.Combine(root,"client"),
                 GamePort = 10011
             };
+#if !ACCOUNT_ONLY
             if (!File.Exists(Path.Combine(cfg.ClientDir,"Script.pvf"))) return 4;
+#endif
             SQLitePCL.Batteries_V2.Init();
             var icons = Path.Combine(root,"ImagePacks2");
             if (!Directory.Exists(icons))

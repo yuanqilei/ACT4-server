@@ -14,13 +14,21 @@ using System.Security.Cryptography;
 using A4ServerConsole;
 using A4ServerConsole.Models;
 #endif
+#if !ACCOUNT_ONLY
 using A4GmTool.Core.Services;
+#endif
 using Newtonsoft.Json.Linq;
 using Org.BouncyCastle.Pkcs;
 using System.Diagnostics;
 class Backend:IDisposable {
- readonly Icons icons;readonly ConsoleConfig cfg;readonly string root=AppDomain.CurrentDomain.BaseDirectory;
- readonly GmEnv env=new GmEnv();readonly GmApiRouter router;readonly Codes codes;readonly TcpListener socket;
+#if !ACCOUNT_ONLY
+ readonly Icons icons;
+#endif
+ readonly ConsoleConfig cfg;readonly string root=AppDomain.CurrentDomain.BaseDirectory;
+#if !ACCOUNT_ONLY
+ readonly GmEnv env=new GmEnv();readonly GmApiRouter router;
+#endif
+ readonly Codes codes;readonly TcpListener socket;
  readonly Pkcs12Store tls;readonly byte[] secret;readonly object gate=new object();
  readonly HashSet<TcpClient> peers=new HashSet<TcpClient>();volatile bool stopped;readonly SemaphoreSlim slots=new SemaphoreSlim(6);
  public string Pin;public int Port=>((IPEndPoint)socket.LocalEndpoint).Port;
@@ -29,11 +37,15 @@ class Backend:IDisposable {
  if(string.IsNullOrWhiteSpace(pass))throw new Exception("请设置管理员密码");
  cfg=c;secret=Digest(pass);tls=NativeTls.Open(Path.Combine(root,"GM60.tls"),out Pin,test);
  if(!File.Exists(c.DbPath)||!File.Exists(c.GatewayDbPath))throw new Exception("游戏或网关数据库路径无效");
+#if ACCOUNT_ONLY
+ codes=new Codes(c,null);
+#else
  var packs=iconDir??Path.GetFullPath(Path.Combine(root,@"..\仙人60模拟客户端\ImagePacks2"));
  if(test&&File.Exists("assets.txt")){var a=File.ReadAllLines("assets.txt");c.ClientDir=a[0];packs=a[1];}icons=new Icons(packs);env.Configure(c.DbPath,Path.Combine(c.ClientDir,"Script.pvf"),new List<string>(),c.GamePort);env.GmPort=port;
  router=new GmApiRouter(env);
  codes=new Codes(c,(ch,item,qty)=>JObject.Parse(router.Handle("/api/give",new JObject{{"characNo",ch},{"itemId",item},{"count",qty}})));
- socket=new TcpListener(addr,port);try{socket.Start(8);if(!SetHandleInformation(socket.Server.Handle,1,0))throw new System.ComponentModel.Win32Exception();}catch{socket.Stop();env.Close();throw;}
+#endif
+ socket=new TcpListener(addr,port);try{socket.Start(8);if(!SetHandleInformation(socket.Server.Handle,1,0))throw new System.ComponentModel.Win32Exception();}catch{socket.Stop();CloseEnv();throw;}
  Task.Run(()=>Loop());}
  [System.Runtime.InteropServices.DllImport("kernel32.dll",SetLastError=true)]static extern bool SetHandleInformation(IntPtr handle,uint mask,uint flags);void Loop(){
  while(!stopped){try{var c=socket.AcceptTcpClient();if(!slots.Wait(0)){c.Close();continue;}lock(peers){if(stopped){c.Close();return;}peers.Add(c);}Task.Run(()=>Handle(c));}catch{if(!stopped)Thread.Sleep(200);}}}
@@ -45,6 +57,9 @@ class Backend:IDisposable {
  Wire.Send(stream,new JObject{{"ok",true}});c.ReceiveTimeout=1800000;
  while(!stopped){var req=Wire.Read(stream,1048576);var path=(string)req["path"];var b=(JObject)req["body"];JObject reply;
  lock(gate){if(stopped)return;try{
+#if ACCOUNT_ONLY
+ if(path!="/api/accounts" && path!="/api/csrf")reply=AccountRoutes.Call(cfg,codes,path,b);
+#else
  if(path=="/api/mail/send"||path=="/api/bag/send"){
  int ch=(int)b["characNo"],id=(int)b["itemId"],qty=(int)b["count"],plus=(int)b["enhance"],dur=(int)b["endurance"];
  if(ch<=0||id<=0||qty<1||qty>9999||plus<0||plus>31||dur<0||dur>65535)throw new Exception("发放参数无效");
@@ -52,12 +67,14 @@ class Backend:IDisposable {
  var result=path=="/api/mail/send"?new Online(env).GiveItem(ch,id,qty,plus,dur):new Offline(env).GiveItem(ch,id,qty,plus,dur);
  reply=new JObject{{"ok",result.Ok},{result.Ok?"message":"error",result.Message}};
  }
+#endif
  else if(path=="/api/accounts"){
  var rows=new JArray();
  using(var db=new Microsoft.Data.Sqlite.SqliteConnection(new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder{DataSource=cfg.DbPath,Mode=Microsoft.Data.Sqlite.SqliteOpenMode.ReadOnly,Pooling=false}.ToString())){
  db.Open();using(var q=db.CreateCommand()){q.CommandText="SELECT m_id,IFNULL(NULLIF(user_id,''),user_name),cera FROM member_info ORDER BY m_id DESC LIMIT 1000";
  using(var r=q.ExecuteReader())while(r.Read())rows.Add(new JObject{{"id",r.GetInt64(0)},{"user",r.GetValue(1).ToString()},{"points",r.GetValue(2).ToString()}});}}
  reply=new JObject{{"ok",true},{"rows",rows}};}
+#if !ACCOUNT_ONLY
  else if(path=="/api/update"){
  string url=(string)b["url"];
  if(url!=null){
@@ -67,14 +84,24 @@ class Backend:IDisposable {
  reply=new JObject{{"ok",true},{"url",cfg.GatewayUpdateDir}};}
  else if(path=="/api/campaign"){codes.Env=env;reply=codes.Campaign(b);}
  else if(path=="/api/codes")reply=codes.Exec(b);
+#endif
  else if(path=="/api/csrf")reply=new JObject{{"authenticated",true},{"csrfToken","desktop"}};
  else if(path=="/api/configure"||path=="/api/shutdown"||!path.StartsWith("/api/",StringComparison.Ordinal)||path.EndsWith("/"))throw new Exception("路径配置和启停仅在服务端操作");
+#if ACCOUNT_ONLY
+ else throw new Exception("不支持此操作");
+#else
   else if(path=="/api/icon"){var item=env.Catalog.Item((int)b["id"]);var png=item==null?null:icons.Render(item.IconPath,item.IconFrame);reply=new JObject{{"ok",png!=null},{"png",png??""}};}
  else {reply=JObject.Parse(router.Handle(path,b));if(path=="/api/status")reply["imagepacksReady"]=icons.Ready;}
+#endif
  }catch(Exception e){reply=new JObject{{"ok",false},{"error",e.Message}};}}
  Wire.Send(stream,reply);}
  }}}catch(Exception){}finally{lock(peers)peers.Remove(c);slots.Release();}}
- public void Dispose(){stopped=true;socket.Stop();lock(peers)foreach(var c in peers)c.Close();lock(gate)env.Close();}
+ void CloseEnv(){
+#if !ACCOUNT_ONLY
+ env.Close();
+#endif
+ }
+ public void Dispose(){stopped=true;socket.Stop();lock(peers)foreach(var c in peers)c.Close();lock(gate)CloseEnv();}
 }
 #if !GM_BRIDGE
 class Host {
