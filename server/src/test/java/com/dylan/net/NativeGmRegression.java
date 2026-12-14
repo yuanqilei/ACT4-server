@@ -98,6 +98,15 @@ public class NativeGmRegression {
                  GameScripts scripts = GameScripts.load(pvf)) {
                 long mId = store.account().createAccount("gmtest", "test-password-1");
                 int characNo = store.character().createCharacter(mId, "GmTestRole", 0, 1);
+                try (var c = java.sql.DriverManager.getConnection(url);
+                     var ps = c.prepareStatement(
+                             "INSERT OR REPLACE INTO sp_reward(grade, sp) VALUES(?, ?)")) {
+                    for (int grade = 2; grade <= 60; grade++) {
+                        ps.setInt(1, grade);
+                        ps.setInt(2, 59);
+                        ps.executeUpdate();
+                    }
+                }
                 GatewayData data = new GatewayData(url);
                 api = new NativeGmApi(store, scripts, data);
                 findItems(scripts);
@@ -183,6 +192,88 @@ public class NativeGmRegression {
                 reject("/api/inventory/edit", "{\"characNo\":" + characNo
                         + ",\"container\":7,\"slot\":0,\"op\":\"delete\",\"value\":0}", "宠物栏暂不支持");
 
+                // ---------------- 角色属性 / 货币 ----------------
+                check(((List<?>) status.get("nativePages")).contains("character"),
+                        "nativePages 含 character");
+                var detail = ok("/api/character", "{\"characNo\":" + characNo + "}");
+                check(((Number) detail.get("lev")).intValue() == 1, "新角色应为 1 级");
+                check(((Number) detail.get("mId")).longValue() == mId, "角色应属于创建它的账号");
+                check(((Number) detail.get("remainSp")).longValue() == 0, "初始 SP 为 0");
+                check(detail.containsKey("currentLevelExp"), "详情应带当前等级经验门槛");
+                long bottom10 = scripts.expTable().levelBottom(10);
+
+                // 等级 + 经验 + SP 联动
+                var lv = ok("/api/character/level", "{\"characNo\":" + characNo + ",\"level\":10}");
+                check(((Number) lv.get("lev")).intValue() == 10, "等级应改为 10");
+                check(((Number) lv.get("remainSp")).longValue() == 9L * 59, "SP 应按 9 级 × 59 增加");
+                detail = ok("/api/character", "{\"characNo\":" + characNo + "}");
+                check(((Number) detail.get("lev")).intValue() == 10, "详情等级应为 10");
+                check(((Number) detail.get("remainSp")).longValue() == 9L * 59, "详情 SP 应为 531");
+                check(((Number) detail.get("exp")).longValue() == bottom10
+                        && ((Number) detail.get("currentLevelExp")).longValue() == bottom10,
+                        "累计经验应写入等级门槛");
+                var same = ok("/api/character/level", "{\"characNo\":" + characNo + ",\"level\":10}");
+                check(Boolean.FALSE.equals(same.get("changed")), "同级且经验正常应提示不用重算");
+
+                // 手工把累计经验写坏，再按等级重算
+                try (var c = java.sql.DriverManager.getConnection(url);
+                     var ps = c.prepareStatement(
+                             "UPDATE charac_info SET exp = 0 WHERE charac_no = ?")) {
+                    ps.setInt(1, characNo);
+                    ps.executeUpdate();
+                }
+                var recalc = ok("/api/character/level", "{\"characNo\":" + characNo + ",\"level\":10}");
+                check(Boolean.TRUE.equals(recalc.get("changed")), "经验写坏后重算应标记为已修改");
+                check(((Number) recalc.get("exp")).longValue() > 0, "重算后累计经验应恢复");
+                reject("/api/character/level", "{\"characNo\":" + characNo + ",\"level\":999}",
+                        "超出上限");
+
+                ok("/api/character/sp", "{\"characNo\":" + characNo + ",\"sp\":123}");
+                ok("/api/character/money", "{\"characNo\":" + characNo + ",\"money\":5000}");
+                ok("/api/character/cera", "{\"mId\":" + mId + ",\"cera\":700}");
+                ok("/api/character/winpoint", "{\"characNo\":" + characNo + ",\"winPoint\":88}");
+                try (var c = java.sql.DriverManager.getConnection(url);
+                     var ps = c.prepareStatement(
+                             "UPDATE charac_stat SET fatigue = 50, used_fatigue = 12 WHERE charac_no = ?")) {
+                    ps.setInt(1, characNo);
+                    ps.executeUpdate();
+                }
+                ok("/api/character/fatigue", "{\"characNo\":" + characNo + "}");
+                detail = ok("/api/character", "{\"characNo\":" + characNo + "}");
+                check(((Number) detail.get("remainSp")).longValue() == 123, "SP 应为 123");
+                check(((Number) detail.get("money")).longValue() == 5000, "金币应为 5000");
+                check(((Number) detail.get("cera")).longValue() == 700, "点券应为 700");
+                check(((Number) detail.get("winPoint")).longValue() == 88, "胜点应为 88");
+                check(((Number) detail.get("fatigue")).intValue() == 0
+                        && ((Number) detail.get("usedFatigue")).intValue() == 0, "疲劳应清零");
+                reject("/api/character/money", "{\"characNo\":" + characNo + ",\"mId\":" + (mId + 1)
+                        + ",\"money\":1}", "不属于该账号");
+                reject("/api/character/cera", "{\"mId\":" + mId + ",\"cera\":-1}", "超出允许范围");
+
+                // 在线保护：角色在游戏里时，角色与账号级数值都拒绝
+                store.gm().markPresent(characNo, "GmTestRole", mId);
+                reject("/api/character/money", "{\"characNo\":" + characNo + ",\"money\":1}",
+                        "正在游戏中");
+                reject("/api/character/cera", "{\"mId\":" + mId + ",\"cera\":1}", "正在游戏中");
+                store.gm().clearPresence(characNo);
+
+                // 职业 + 一转：重建技能表并按等级重算 SP
+                var cls = ok("/api/character/class",
+                        "{\"characNo\":" + characNo + ",\"job\":1,\"firstGrow\":2,\"secondGrow\":0}");
+                check(((Number) cls.get("job")).intValue() == 1, "职业应为 1");
+                check(((Number) cls.get("growType")).intValue() == 2, "转职值应为 2");
+                check(((Number) cls.get("remainSp")).longValue() == 9L * 59,
+                        "转职后 SP 应按 10 级重算");
+                detail = ok("/api/character", "{\"characNo\":" + characNo + "}");
+                check(((Number) detail.get("job")).intValue() == 1, "详情职业应为 1");
+                check(((Number) detail.get("growType")).intValue() == 2, "详情转职值应为 2");
+                reject("/api/character/class",
+                        "{\"characNo\":" + characNo + ",\"job\":0,\"firstGrow\":0,\"secondGrow\":1}",
+                        "未转职不能设置觉醒");
+                reject("/api/character/class",
+                        "{\"characNo\":" + characNo + ",\"job\":9,\"firstGrow\":0,\"secondGrow\":0}",
+                        "超出允许范围");
+
                 // 写前备份已生成且带 COMPLETE
                 long backups;
                 try (var stream = Files.list(tmp.resolve("backups"))) {
@@ -192,8 +283,9 @@ public class NativeGmRegression {
                             .count();
                 }
                 check(backups >= 4, "应生成写前备份，实际 " + backups);
-                System.out.println("PASS native GM inventory: read, add/merge, equip edit, delete, "
-                        + "validation, ownership, online guard, backups=" + backups);
+                System.out.println("PASS native GM inventory + character: read, add/merge, equip edit, "
+                        + "delete, validation, ownership, online guard, level/sp/money/cera/winpoint/"
+                        + "fatigue/class, backups=" + backups);
             }
             passed = true;
         } finally {

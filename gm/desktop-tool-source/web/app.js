@@ -250,7 +250,7 @@ function mountNativeGM(){
 
 function renderPills() {
   if(state.status?.nativeGm){
-    $('#pills').textContent='Java 原生 GM · 本机 TLS · 背包与穿戴';
+    $('#pills').textContent='Java 原生 GM · 本机 TLS · 角色属性 · 背包与穿戴';
     const tg=$('#shutToggle');
     if(tg){tg.disabled=true;tg.classList.add('active');tg.textContent='自动识别小退 ✓';}
     return;
@@ -1864,6 +1864,8 @@ async function boot() {
       for(const b of $$('.nav-item'))if(!pages.has(b.dataset.page))b.style.display='none';
       for(const b of $$('#subNav .nav-item'))if(!pages.has(b.dataset.page))b.style.display='none';
       for(const b of $$('#roleActions [data-page]'))if(!pages.has(b.dataset.page))b.style.display='none';
+      const loadoutPanel=$('#loadoutPanel')?.closest('.panel');
+      if(loadoutPanel)loadoutPanel.style.display='none';
       mountNativeGM();
       $('.nav-item[data-page="accounts"]').click();
       return;

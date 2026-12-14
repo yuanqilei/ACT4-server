@@ -12,6 +12,7 @@ final class NativeGmApi {
     private final GameScripts scripts;
     private final GatewayData data;
     private final NativeGmInventory inventory;
+    private final NativeGmCharacter characterAdmin;
 
     /** 业务校验失败：消息可以直接回给 GM 客户端。 */
     static final class Reject extends RuntimeException {
@@ -25,6 +26,7 @@ final class NativeGmApi {
         this.scripts=scripts;
         this.data=data;
         this.inventory=new NativeGmInventory(store,scripts,data);
+        this.characterAdmin=new NativeGmCharacter(store,scripts,data);
     }
 
     static int number(JsonObject body,String key,int max) {
@@ -44,12 +46,19 @@ final class NativeGmApi {
             case "/api/status" -> Map.of("ok",true,"dbReady",true,"accountsOnly",true,
                     "nativeGm",true,"serverUp",true,"gamePort",ServerConfig.PORT,
                     "autoDetect",true,"inGameCount",com.dylan.game.SessionRegistry.playing().size(),
-                    "nativePages",List.of("inventory"));
+                    "nativePages",List.of("inventory","character"));
             case "/api/log" -> Map.of("log",List.of());
             case "/api/accounts" -> Map.of("ok",true,"rows",query(
                     "SELECT m_id AS id,user_id AS user,cera AS points FROM member_info ORDER BY m_id DESC LIMIT 1000",0));
             case "/api/characters" -> Map.of("ok",true,"characters",roles(0));
-            case "/api/character" -> roles(number(body,"characNo",Integer.MAX_VALUE)).getFirst();
+            case "/api/character" -> characterAdmin.detail(body);
+            case "/api/character/level" -> characterAdmin.level(body);
+            case "/api/character/sp" -> characterAdmin.sp(body);
+            case "/api/character/money" -> characterAdmin.money(body);
+            case "/api/character/cera" -> characterAdmin.cera(body);
+            case "/api/character/winpoint" -> characterAdmin.winPoint(body);
+            case "/api/character/fatigue" -> characterAdmin.fatigue(body);
+            case "/api/character/class" -> characterAdmin.characterClass(body);
             case "/api/codes" -> registrations(body);
             case "/api/inventory" -> inventory.inventory(body);
             case "/api/bag/send", "/api/give" -> inventory.add(body);
