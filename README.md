@@ -9,4 +9,6 @@
 
 发布版 InitDb 使用 ACT4_INIT_PASSWORD 或第二个参数。非令牌模式开启自动建号时必须提供 S1A5_DB_DEFAULT_PASSWORD 或 JVM 属性 s1a5.dbDefaultPassword。不要将密码提交到仓库。
 
-不包含数据库、证书、客户端资源和原版程序集。两项 GM 编译已在 Windows 配齐外部依赖后验证；Java 构建和游戏联调未验证。
+不包含数据库、证书、客户端资源和原版程序集。两项 GM 编译已在 Windows 配齐外部依赖后验证；Java 使用 Microsoft JDK 25 和 Maven 3.9.11 完成打包，未做游戏联调。
+
+Windows 在仓库根目录运行 `pwsh -File ./server/package.ps1`。默认使用 server/.maven-cache 隔离依赖，可通过 -Maven 指定 mvn.cmd 绝对路径。成功后检查 JAR 内的清单、初始化类、角色服务及 SQLite 驱动，并输出 SHA256。
