@@ -15,6 +15,27 @@ public final class AccountStore extends DomainStore {
         super(dataSource);
     }
 
+    public void issueLocalToken(AccountRow account, String token) throws SQLException {
+        long now = System.currentTimeMillis() / 1000L;
+        try (Connection c = connection(); Statement s = c.createStatement()) {
+            s.execute("CREATE TABLE IF NOT EXISTS gw_login_token(token TEXT PRIMARY KEY, user_id TEXT NOT NULL, "
+                    + "m_id INTEGER NOT NULL, expire_at INTEGER NOT NULL, client_ip TEXT, created_at INTEGER NOT NULL)");
+            try (PreparedStatement clean = c.prepareStatement("DELETE FROM gw_login_token WHERE expire_at < ?");
+                 PreparedStatement add = c.prepareStatement("INSERT INTO gw_login_token "
+                         + "(token,user_id,m_id,expire_at,client_ip,created_at) VALUES (?,?,?,?,?,?)")) {
+                clean.setLong(1, now);
+                clean.executeUpdate();
+                add.setString(1, token);
+                add.setString(2, account.userId());
+                add.setLong(3, account.mId());
+                add.setLong(4, now + 60);
+                add.setString(5, "127.0.0.1");
+                add.setLong(6, now);
+                add.executeUpdate();
+            }
+        }
+    }
+
     public static final int DEFAULT_CHARACTER_SLOTS = 16;
 
     /**

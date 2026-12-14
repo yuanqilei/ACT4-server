@@ -9,7 +9,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 public final class ServerConsole {
     private static final String READY = "ACT4_GAME_READY";
-    private final JFrame window = new JFrame("ACT4 游戏服控制台 · 不含登录网关及 GM");
+    private final JFrame window = new JFrame("ACT4 游戏服控制台 · 本机登录 · 不含 GM");
     private final JTextArea logs = new JTextArea(26, 88);
     private final JButton start = new JButton("启动游戏服");
     private final JButton stop = new JButton("正常停服");
@@ -94,17 +94,21 @@ public final class ServerConsole {
 
     public static void main(String[] args) throws Exception {
         if (args.length == 1 && "--child".equals(args[0])) {
-            new GameServer(ServerConfig.PORT).run(() -> {
-                System.out.println(READY);
-                Thread.ofVirtual().start(() -> {
-                    try {
-                        var input = new BufferedReader(new InputStreamReader(System.in, UTF_8));
-                        String line;
-                        while ((line = input.readLine()) != null && !"stop".equals(line)) {}
-                    } catch (IOException ignored) {}
-                    GracefulShutdown.begin("控制台停服");
+            try (var gateway = new LocalGateway(8188)) {
+                new GameServer(ServerConfig.PORT).run(store -> {
+                    gateway.start(store);
+                    System.out.println(READY);
+                    Thread.ofVirtual().start(() -> {
+                        try {
+                            var input = new BufferedReader(new InputStreamReader(System.in, UTF_8));
+                            String line;
+                            while ((line = input.readLine()) != null && !"stop".equals(line)) {}
+                        } catch (IOException ignored) {}
+                        try { gateway.close(); } catch (IOException ignored) {}
+                        GracefulShutdown.begin("控制台停服");
+                    });
                 });
-            });
+            }
         } else {
             SwingUtilities.invokeLater(() -> new ServerConsole().show());
         }

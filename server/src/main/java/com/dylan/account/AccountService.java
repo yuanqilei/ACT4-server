@@ -14,6 +14,13 @@ public final class AccountService {
         this.store = store;
     }
 
+    public AuthOutcome loginExisting(String userId, String password) {
+        if (AccountRules.checkUserId(userId) != null || password == null || password.isEmpty()) {
+            return AuthOutcome.fail(ApiCode.BAD_CREDENTIAL, "账号或密码错误");
+        }
+        return authenticateFromGameWithPassword(userId, password, false);
+    }
+
     public AuthOutcome authenticateFromGame(String userId, String password, boolean autoCreate) {
         String bad = AccountRules.checkUserId(userId);
         if (bad != null) {
