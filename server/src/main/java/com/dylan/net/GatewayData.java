@@ -58,6 +58,11 @@ final class GatewayData {
         }
     }
 
+    /** 旧版单项兑换码库（gm60-rewards.db），与兼容桥接共用同一份数据。 */
+    Connection openRewards() throws SQLException {
+        return DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("gm60-rewards.db"));
+    }
+
     boolean register(String user,String password,String code) throws SQLException {
         try (var c = open()) {
             c.setAutoCommit(false);

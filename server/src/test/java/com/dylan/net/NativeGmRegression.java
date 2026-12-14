@@ -436,6 +436,99 @@ public class NativeGmRegression {
                         + ",\"ids\":[" + forceQuest.id() + "]}", "正在游戏中");
                 store.gm().clearPresence(characNo);
 
+                // ---------------- 活动/组合 CDK 与旧版单项码 ----------------
+                check(((List<?>) status.get("nativePages")).contains("gift"), "nativePages 含 gift");
+                var gen = ok("/api/campaign", "{\"op\":\"generate\",\"scope\":\"character\","
+                        + "\"limit\":1,\"days\":30,\"gold\":0,\"points\":0,\"n\":2,"
+                        + "\"items\":[{\"id\":" + stackableId + ",\"qty\":2}]}");
+                List<String> cdk = (List<String>) gen.get("generated");
+                check(cdk.size() == 2, "应生成 2 个组合 CDK");
+                var cdkList = ok("/api/campaign", "{\"op\":\"list\"}");
+                boolean cdkListed = false;
+                for (Map<String, Object> r : (List<Map<String, Object>>) cdkList.get("rows")) {
+                    if (cdk.get(0).equals(r.get("code")) && "未使用".equals(r.get("status"))
+                            && ((List<?>) r.get("items")).size() == 1) {
+                        cdkListed = true;
+                    }
+                }
+                check(cdkListed, "生成的组合 CDK 应出现在列表且未使用");
+                ok("/api/campaign", "{\"op\":\"claim\",\"code\":\"" + cdk.get(0)
+                        + "\",\"target\":" + characNo + "}");
+                cdkList = ok("/api/campaign", "{\"op\":\"list\"}");
+                boolean claimed = false;
+                for (Map<String, Object> r : (List<Map<String, Object>>) cdkList.get("rows")) {
+                    if (cdk.get(0).equals(r.get("code")) && "已兑换".equals(r.get("status"))
+                            && ((Number) r.get("target")).intValue() == characNo) {
+                        claimed = true;
+                    }
+                }
+                check(claimed, "已兑换的组合 CDK 应记录目标角色");
+                reject("/api/campaign", "{\"op\":\"claim\",\"code\":\"" + cdk.get(1)
+                        + "\",\"target\":" + characNo + "}", "今日兑换已达上限");
+                ok("/api/campaign", "{\"op\":\"revoke\",\"code\":\"" + cdk.get(1) + "\"}");
+                reject("/api/campaign", "{\"op\":\"claim\",\"code\":\"" + cdk.get(1)
+                        + "\",\"target\":" + characNo + "}", "无效、已使用或过期");
+                reject("/api/campaign", "{\"op\":\"generate\",\"scope\":\"character\","
+                        + "\"limit\":1,\"days\":30,\"n\":1,\"items\":[]}", "请配置有效奖励");
+                reject("/api/campaign", "{\"op\":\"generate\",\"scope\":\"character\","
+                        + "\"limit\":1,\"days\":30,\"points\":0,\"n\":1,"
+                        + "\"items\":[{\"id\":2000000000,\"qty\":1}]}",
+                        "物品不存在");
+
+                // 含点券：角色在线拒绝，角色不在游戏中才可兑换（小退后写账号点券）
+                var pointsGen = ok("/api/campaign", "{\"op\":\"generate\",\"scope\":\"character\","
+                        + "\"limit\":5,\"days\":30,\"gold\":500,\"points\":100,\"n\":1,"
+                        + "\"items\":[]}");
+                String pointsCode = ((List<String>) pointsGen.get("generated")).get(0);
+                long ceraBefore = ((Number) ok("/api/character",
+                        "{\"characNo\":" + characNo + "}").get("cera")).longValue();
+                store.gm().markPresent(characNo, "GmTestRole", mId);
+                reject("/api/campaign", "{\"op\":\"claim\",\"code\":\"" + pointsCode
+                        + "\",\"target\":" + characNo + "}", "点券");
+                store.gm().clearPresence(characNo);
+                ok("/api/campaign", "{\"op\":\"claim\",\"code\":\"" + pointsCode
+                        + "\",\"target\":" + characNo + "}");
+                long ceraAfter = ((Number) ok("/api/character",
+                        "{\"characNo\":" + characNo + "}").get("cera")).longValue();
+                check(ceraAfter == ceraBefore + 100, "组合 CDK 点券应累加");
+                try (var c = java.sql.DriverManager.getConnection(url);
+                     var ps = c.prepareStatement(
+                             "SELECT COUNT(*) FROM postal WHERE receive_charac_no=? AND gold=500")) {
+                    ps.setInt(1, characNo);
+                    try (var rs = ps.executeQuery()) {
+                        check(rs.next() && rs.getInt(1) == 1, "金币奖励应写入一封邮件");
+                    }
+                }
+
+                // 旧版单项兑换码（gm60-rewards.db）
+                var giftGen = ok("/api/codes", "{\"kind\":\"gift\",\"op\":\"generate\",\"n\":2,"
+                        + "\"item\":" + equipmentId + ",\"qty\":1,\"days\":30}");
+                List<String> gifts = (List<String>) giftGen.get("generated");
+                check(gifts.size() == 2, "应生成 2 个旧版兑换码");
+                var giftList = ok("/api/codes", "{\"kind\":\"gift\",\"op\":\"list\"}");
+                boolean giftListed = false;
+                for (Map<String, Object> r : (List<Map<String, Object>>) giftList.get("rows")) {
+                    if (gifts.get(1).equals(r.get("code")) && "未使用".equals(r.get("status"))
+                            && ((Number) r.get("item")).intValue() == equipmentId) {
+                        giftListed = true;
+                    }
+                }
+                check(giftListed, "旧版兑换码应出现在列表");
+                ok("/api/codes", "{\"kind\":\"gift\",\"op\":\"claim\",\"code\":\"" + gifts.get(0)
+                        + "\",\"target\":" + characNo + "}");
+                var giftList2 = ok("/api/codes", "{\"kind\":\"gift\",\"op\":\"list\"}");
+                boolean giftClaimed = false;
+                for (Map<String, Object> r : (List<Map<String, Object>>) giftList2.get("rows")) {
+                    if (gifts.get(0).equals(r.get("code")) && "已兑换".equals(r.get("status"))
+                            && ((Number) r.get("target")).intValue() == characNo) {
+                        giftClaimed = true;
+                    }
+                }
+                check(giftClaimed, "旧版兑换码应标记已兑换");
+                ok("/api/codes", "{\"kind\":\"gift\",\"op\":\"revoke\",\"code\":\"" + gifts.get(1) + "\"}");
+                reject("/api/codes", "{\"kind\":\"gift\",\"op\":\"claim\",\"code\":\"" + gifts.get(1)
+                        + "\",\"target\":" + characNo + "}", "无效、已使用或已过期");
+
                 // 写前备份已生成且带 COMPLETE
                 long backups;
                 try (var stream = Files.list(tmp.resolve("backups"))) {
@@ -445,10 +538,10 @@ public class NativeGmRegression {
                             .count();
                 }
                 check(backups >= 4, "应生成写前备份，实际 " + backups);
-                System.out.println("PASS native GM inventory+character+skills+quests: read, add/merge, "
-                        + "equip edit, delete, validation, ownership, online guard, level/sp/money/cera/"
-                        + "winpoint/fatigue/class, skill set, quest ready/clear/force/materials, "
-                        + "backups=" + backups);
+                System.out.println("PASS native GM inventory+character+skills+quests+cdk: read, "
+                        + "add/merge, equip edit, delete, validation, ownership, online guard, level/sp/"
+                        + "money/cera/winpoint/fatigue/class, skill set, quest ready/clear/force/"
+                        + "materials, campaign/gift codes, backups=" + backups);
             }
             passed = true;
         } finally {

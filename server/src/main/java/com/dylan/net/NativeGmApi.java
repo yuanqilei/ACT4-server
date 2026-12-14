@@ -15,6 +15,7 @@ final class NativeGmApi {
     private final NativeGmCharacter characterAdmin;
     private final NativeGmSkill skillAdmin;
     private final NativeGmQuest questAdmin;
+    private final NativeGmCodes codeAdmin;
 
     /** 业务校验失败：消息可以直接回给 GM 客户端。 */
     static final class Reject extends RuntimeException {
@@ -31,6 +32,7 @@ final class NativeGmApi {
         this.characterAdmin=new NativeGmCharacter(store,scripts,data);
         this.skillAdmin=new NativeGmSkill(store,scripts,data);
         this.questAdmin=new NativeGmQuest(store,scripts,data);
+        this.codeAdmin=new NativeGmCodes(store,scripts,data);
     }
 
     static int number(JsonObject body,String key,int max) {
@@ -44,13 +46,18 @@ final class NativeGmApi {
         return value;
     }
 
+    private static boolean kind(JsonObject body,String value) {
+        return body.has("kind") && !body.get("kind").isJsonNull()
+                && value.equals(body.get("kind").getAsString());
+    }
+
     synchronized Object call(String path, JsonObject body) throws SQLException {
         return switch(path) {
             case "/api/csrf" -> Map.of("authenticated",true,"csrfToken","desktop");
             case "/api/status" -> Map.of("ok",true,"dbReady",true,"accountsOnly",true,
                     "nativeGm",true,"serverUp",true,"gamePort",ServerConfig.PORT,
                     "autoDetect",true,"inGameCount",com.dylan.game.SessionRegistry.playing().size(),
-                    "nativePages",List.of("inventory","character","skills","quest"));
+                    "nativePages",List.of("inventory","character","skills","quest","gift"));
             case "/api/log" -> Map.of("log",List.of());
             case "/api/accounts" -> Map.of("ok",true,"rows",query(
                     "SELECT m_id AS id,user_id AS user,cera AS points FROM member_info ORDER BY m_id DESC LIMIT 1000",0));
@@ -70,7 +77,8 @@ final class NativeGmApi {
             case "/api/quests/clear" -> questAdmin.clear(body);
             case "/api/quests/force" -> questAdmin.force(body);
             case "/api/quests/materials" -> questAdmin.materials(body);
-            case "/api/codes" -> registrations(body);
+            case "/api/codes" -> kind(body,"gift") ? codeAdmin.gift(body) : registrations(body);
+            case "/api/campaign" -> codeAdmin.campaign(body);
             case "/api/inventory" -> inventory.inventory(body);
             case "/api/bag/send", "/api/give" -> inventory.add(body);
             case "/api/inventory/edit" -> inventory.edit(body);
