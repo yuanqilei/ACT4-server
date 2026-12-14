@@ -34,6 +34,13 @@ class Bundle{
  var region=Field("大区",c.LauncherRegion);var name=Field("服务器名",c.LauncherServerName);var state=Field("状态",c.LauncherServerState);
  var telecom=Field("电信分区",c.LauncherTelecomRegions);var netcom=Field("网通分区",c.LauncherNetcomRegions);var list=Field("服务器列表",c.LauncherServerList);
  var site=Field("官网",c.LinkWebsite);var service=Field("客服",c.LinkService);
+#if LOCAL_TEMPLATE
+ f.ClientSize=new Size(560,624);
+ var useTls=new CheckBox{Left=20,Top=y,Width=510,Height=28,Checked=true,Text="使用 Java 登录客户端（网关固定为本机 8188，游戏地址不变）"};
+ f.Controls.Add(useTls);y+=38;
+ gw.Enabled=false;
+ useTls.CheckedChanged+=delegate{gw.Enabled=!useTls.Checked;if(useTls.Checked)gw.Text="8188";};
+#endif
  var path=Field("输出目录","");path.ReadOnly=true;
  name.TextChanged+=delegate{list.Text=name.Text+"|"+state.Text;};state.TextChanged+=delegate{list.Text=name.Text+"|"+state.Text;};
  var choose=new Button{Left=165,Top=y,Width=155,Height=36,Text="选择文件夹…"};f.Controls.Add(choose);
@@ -46,6 +53,7 @@ class Bundle{
  c.IsPublicMode=c.PublicIp!="127.0.0.1";c.GatewayPort=Port(gw.Text);c.EntrancePort=Port(entry.Text);
  c.LauncherRegion=region.Text;c.LauncherServerName=name.Text;c.LauncherServerState=state.Text;c.LauncherTelecomRegions=telecom.Text;c.LauncherNetcomRegions=netcom.Text;c.LauncherServerList=list.Text;c.LinkWebsite=site.Text;c.LinkService=service.Text;
 #if LOCAL_TEMPLATE
+ c.LocalLoginClient=useTls.Checked;
  if(LauncherBuilder.GetExistingOutputFiles(path.Text).Length>0)throw new IOException("模板版不覆盖已有文件，请另选空目录。");
  if(!test && MessageBox.Show(f,"将生成明文 launcher.ini，配置可被修改。继续？","本地模板",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
 #endif

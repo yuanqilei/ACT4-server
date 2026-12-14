@@ -15,6 +15,14 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 final class LocalGateway implements AutoCloseable {
     private static final Pattern LOGIN = Pattern.compile(
             "<hz><c>login</c><u>([a-zA-Z0-9_]{1,10})</u><p>([^<>]{1,256})</p></hz>");
+    private static final Pattern REG = Pattern.compile(
+            "<hz><c>reg</c><u>([a-zA-Z0-9_]{1,10})</u><p>([^<>]{8,64})</p><k>([^<>]{0,128})</k></hz>");
+    private static final Pattern RESET = Pattern.compile(
+            "<hz><c>reSetPassword</c><u>([a-zA-Z0-9_]{1,10})</u><p>([^<>]{1,256})</p><n>([^<>]{8,64})</n></hz>");
+    private GatewayData data;
+    private static String outcome(String command, boolean ok) {
+        return command + (ok ? "|{\"code\":0,\"msg\":\"操作成功\"}" : "|{\"code\":1,\"msg\":\"账号、密码或邀请码无效\"}");
+    }
     private static final String DENIED = "login|{\"code\":1,\"msg\":\"账号或密码错误，或账号不可用\"}";
     private final ServerSocket listener;
     private final SecureRandom random = new SecureRandom();
@@ -25,9 +33,12 @@ final class LocalGateway implements AutoCloseable {
         listener = new ServerSocket(port, 8, InetAddress.getByName("127.0.0.1"));
     }
 
+    LocalGateway(javax.net.ssl.SSLServerSocket tls) { listener = tls; }
+
     int port() { return listener.getLocalPort(); }
 
-    void start(GameStore store) {
+    void start(GameStore store, GatewayData data) {
+        this.data = data;
         if (store == null) throw new IllegalStateException("登录网关需要数据库");
         var auth = new AccountService(store);
         worker = Thread.ofVirtual().start(() -> {
@@ -35,6 +46,10 @@ final class LocalGateway implements AutoCloseable {
                 try (Socket peer = listener.accept()) {
                     current = peer;
                     if (listener.isClosed()) break;
+                    if (peer instanceof javax.net.ssl.SSLSocket tls) {
+                        tls.setSoTimeout(3000);
+                        tls.startHandshake();
+                    }
                     String reply;
                     try {
                         reply = handle(read(peer), auth, store);
@@ -52,7 +67,7 @@ final class LocalGateway implements AutoCloseable {
                 catch (InterruptedException ex) { break; }
             }
         });
-        System.out.println("登录网关监听 127.0.0.1:" + port());
+        System.out.println("登录网关监听 " + listener.getLocalSocketAddress());
     }
 
     private String read(Socket socket) throws IOException {
@@ -75,16 +90,22 @@ final class LocalGateway implements AutoCloseable {
 
     private String handle(String request, AccountService auth, GameStore store) throws SQLException {
         if (request.equals("<hz><c>news</c></hz>")) return "news|{\"code\":0,\"msg\":\"\"}";
+        var reg = REG.matcher(request);
+        if (reg.matches()) return outcome("reg",data.register(reg.group(1),reg.group(2),reg.group(3)));
+        var reset = RESET.matcher(request);
+        if (reset.matches()) return outcome("reSetPassword",
+                data.change(auth,store.account(),reset.group(1),reset.group(2),reset.group(3)));
         var match = LOGIN.matcher(request);
-        if (!match.matches()) return "error|{\"code\":1,\"msg\":\"仅支持已有账号登录，请检查输入\"}";
+        if (!match.matches()) return "error|{\"code\":1,\"msg\":\"请检查账号和密码格式，新密码须为8至64位\"}";
         var result = auth.loginExisting(match.group(1), match.group(2));
         if (!result.ok()) return DENIED;
         byte[] bytes = new byte[16];
         random.nextBytes(bytes);
         String token = HexFormat.of().formatHex(bytes);
+        if (!ServerConfig.PEER_UDP_HOST.matches("[a-zA-Z0-9.-]{1,253}")) throw new IllegalArgumentException("地址无效");
         store.account().issueLocalToken(result.account(), token);
         return "login|{\"code\":0,\"msg\":\"登录成功\",\"token\":\"" + token
-                + "\",\"host\":\"127.0.0.1\",\"port\":\"" + ServerConfig.ENTRANCE_PORT + "\"}";
+                + "\",\"host\":\"" + ServerConfig.PEER_UDP_HOST + "\",\"port\":\"" + ServerConfig.ENTRANCE_PORT + "\"}";
     }
 
     public void close() throws IOException {

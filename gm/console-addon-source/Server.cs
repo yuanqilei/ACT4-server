@@ -23,11 +23,11 @@ class Backend:IDisposable {
  readonly HashSet<TcpClient> peers=new HashSet<TcpClient>();volatile bool stopped;readonly SemaphoreSlim slots=new SemaphoreSlim(6);
  public string Pin;public int Port=>((IPEndPoint)socket.LocalEndpoint).Port;
  static byte[] Digest(string p){using(var h=SHA256.Create())return h.ComputeHash(System.Text.Encoding.UTF8.GetBytes(p));}
- public Backend(ConsoleConfig c,IPAddress addr,int port,string pass,bool test=false){
+ public Backend(ConsoleConfig c,IPAddress addr,int port,string pass,bool test=false,string iconDir=null){
  if(string.IsNullOrWhiteSpace(pass))throw new Exception("请设置管理员密码");
  cfg=c;secret=Digest(pass);tls=NativeTls.Open(Path.Combine(root,"GM60.tls"),out Pin,test);
  if(!File.Exists(c.DbPath)||!File.Exists(c.GatewayDbPath))throw new Exception("游戏或网关数据库路径无效");
- var packs=Path.GetFullPath(Path.Combine(root,@"..\仙人60模拟客户端\ImagePacks2"));
+ var packs=iconDir??Path.GetFullPath(Path.Combine(root,@"..\仙人60模拟客户端\ImagePacks2"));
  if(test&&File.Exists("assets.txt")){var a=File.ReadAllLines("assets.txt");c.ClientDir=a[0];packs=a[1];}icons=new Icons(packs);env.Configure(c.DbPath,Path.Combine(c.ClientDir,"Script.pvf"),new List<string>(),c.GamePort);env.GmPort=port;
  router=new GmApiRouter(env);
  codes=new Codes(c,(ch,item,qty)=>JObject.Parse(router.Handle("/api/give",new JObject{{"characNo",ch},{"itemId",item},{"count",qty}})));
@@ -196,20 +196,3 @@ static void Smoke(ConsoleConfig c){
  if(!test)Recovery.Watch(app);app.DispatcherUnhandledException+=(s,e)=>{if(test){Console.WriteLine(e.Exception);Environment.Exit(1);}};
  return app.Run();}catch(Exception e){if(test)Console.WriteLine(e);else MessageBox.Show(e.Message);return 1;}}
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

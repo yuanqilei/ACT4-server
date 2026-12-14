@@ -26,7 +26,8 @@ public class LocalGatewaySmoke {
              var gw = new LocalGateway(0)) {
             String password = UUID.randomUUID().toString();
             db.account().createAccount("demo", password);
-            gw.start(db);
+            var data = new GatewayData("jdbc:sqlite:" + tmp.resolve("test.db"));
+            gw.start(db,data);
             String login = "<c>login</c><u>demo</u><p>";
             if (!call(gw.port(),login + "invalid</p>").contains("\"code\":1")) throw new AssertionError();
             if (call(gw.port(),"<c>reg</c>").contains("\"code\":0")) throw new AssertionError();
@@ -38,7 +39,19 @@ public class LocalGatewaySmoke {
                 || auth.authenticateFromGame("other",token.group(1),false).ok()
                 || !auth.authenticateFromGame("demo",token.group(1),false).ok())
                 throw new AssertionError();
-            System.out.println("PASS login, bad password, disabled registration, token binding and no fallback");
+            String code=data.invite();
+            String reg="<c>reg</c><u>fresh</u><p>"+password+"</p><k>"+code+"</k>";
+            if (!call(gw.port(),reg).contains("\"code\":0")
+                || call(gw.port(),reg.replace("fresh","fresh2")).contains("\"code\":0")
+                || !auth.loginExisting("fresh",password).ok()) throw new AssertionError("register");
+            String next=UUID.randomUUID().toString();
+            String reset="<c>reSetPassword</c><u>demo</u><p>"+password+"</p><n>"+next+"</n>";
+            if (call(gw.port(),reset.replace(password,"bad")).contains("\"code\":0")
+                || !call(gw.port(),reset).contains("\"code\":0") || auth.loginExisting("demo",password).ok()
+                || !auth.loginExisting("demo",next).ok() || auth.authenticateFromGame("demo",token.group(1),false).ok())
+                throw new AssertionError("reset");
+            if (!Files.exists(data.backup().resolve("COMPLETE"))) throw new AssertionError("backup");
+            System.out.println("PASS login, invite, reuse denied, reset, token revocation and backup");
         }
     }
 }

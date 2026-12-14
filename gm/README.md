@@ -33,3 +33,15 @@ Windows、PowerShell 7、.NET Framework 4.8 和带 Roslyn 的 .NET SDK。以下�
     pwsh -File ./gm/desktop-tool-source/build.ps1 -TemplateDir C:/ACT4/Templates
 
 输出 modified/GM-Template.exe。上述三个文件会嵌入 GM，生成时按原样复制，另写 UTF-8 明文 launcher.ini。配置可被读取和修改，不要填写敏感信息。请选择空目录，不覆盖已有输出。若要求加密，请用原完整版。不要与 -CoreOnly 同用。仅验证了配套模板的配置读取，未验证游戏登录。
+
+## Java 控制台使用的 GM 桥接组件
+
+在 console-addon-source/stage 中准备配套 x86 依赖。除上文 6 个 DLL，还需要 e_sqlite3、SQLitePCLRaw.core、SQLitePCLRaw.provider.dynamic_cdecl、System.Buffers、System.Memory、System.Numerics.Vectors、System.Runtime.CompilerServices.Unsafe 的 DLL。不要从不明来源下载程序集。
+
+    pwsh -File ./console-addon-source/compile.ps1 -Bridge
+
+将 localtest/gm-bridge 整个目录放在 Java 运行目录下，和 data、client 同级。目录包含 GMBridge.exe、配套配置及依赖。GM 管理器本体仍应放在服务端外。图标优先读服务端 ImagePacks2，目录不存在时回退到同级仙人60模拟客户端的 ImagePacks2。
+
+启动游戏服完成首次建库后，在窗口点“启动 GM 接口”，输入至少 8 位的独立管理密码。使用 GM 管理器连接 127.0.0.1:60760，核对 GM 指纹。该组件只监听本机，远程管理需另行使用可信加密隧道。重启接口须重新输入密码。证书在 gm-bridge 下，由 Windows 当前用户保护，勿上传。正常停服后可重新启动接口做离线管理，重新开服前须关闭离线接口。
+
+桥接组件复用原 A4ServerConsole 和 A4GmTool.Core，并非这两个程序集的源码替代。完整旧控制台与新窗口不可同时操作同一个服务端。旧直链更新设置不等于 Java 网关已经实现更新分发。

@@ -5,7 +5,7 @@ using System.Text;
 
 internal class ConsoleConfig {
     public int GatewayPort=8188, EntrancePort=7001;
-    public bool IsPublicMode;
+    public bool IsPublicMode, LocalLoginClient;
     public string PublicIp, LauncherRegion="华南区", LauncherServerName="一区",
         LauncherServerState="空闲", LauncherTelecomRegions="华南区",
         LauncherNetcomRegions="华南区", LauncherServerList="一区|空闲",
@@ -31,7 +31,7 @@ internal static class LauncherBuilder {
            c.GatewayPort<1 || c.GatewayPort>65535 || c.EntrancePort<1 || c.EntrancePort>65535)
             throw new ArgumentException("地址或端口无效");
         string ini=string.Join("\r\n",new[]{
-            "[gateway]","host = "+host,"port = "+c.GatewayPort,
+            "[gateway]","host = "+(c.LocalLoginClient?"127.0.0.1":host),"port = "+(c.LocalLoginClient?8188:c.GatewayPort),
             "[game]","host = "+host,"port = "+c.EntrancePort,
             "[login]","region = "+Value(c.LauncherRegion),"server = "+Value(c.LauncherServerName),
             "server_state = "+Value(c.LauncherServerState),

@@ -24,3 +24,7 @@ server/data/说明.txt
 **/console-config.json
 **/*.ico
 /server/.maven-cache/
+**/*.p12
+**/gm-bridge/
+**/gateway-test-*/
+**/backups/
