@@ -1,18 +1,12 @@
 # ACT4-server
 
-This repository contains a source snapshot of the ACT4 game server and the related GM tool sources.
+- [Java 服务端](server/)：基于 [act4-serve](https://github.com/q997822739-afk/act4-serve) 的 f2035db。保留 [LICENSE](server/LICENSE) 和 [NOTICE](server/NOTICE.md)。
+- [GM 桌面工具与控制台扩展](gm/)：包含 C#、Web 界面和构建脚本。不是可直接部署的运行包。
 
-## Layout
+## 服务端
 
-- `server/` — Java server source snapshot, Maven build file, launch helpers, deployment unit, and the upstream `LICENSE`/`NOTICE.md`.
-- `gm/desktop-tool-source/` — C# desktop GM client and its embedded web UI sources.
-- `gm/console-addon-source/` — C# server-console GM/TLS/API extension sources.
+当前 pom.xml 指定 Java 25。安装 JDK 25 和 Maven 后在 server 目录运行 mvn package。首次构建需联网下载依赖，build.cmd 默认离线。
 
-## Provenance and build notes
+发布版 InitDb 使用 ACT4_INIT_PASSWORD 或第二个参数。非令牌模式开启自动建号时必须提供 S1A5_DB_DEFAULT_PASSWORD 或 JVM 属性 s1a5.dbDefaultPassword。不要将密码提交到仓库。
 
-- Server snapshot: `02_在研项目/act4-serve`, commit `f2035db39f4688481388bc6561a1556dc6c791ac` at publication.
-- Upstream server repository: <https://github.com/q997822739-afk/act4-serve>.
-- The publication copy removes built-in account passwords: the database initializer requires `ACT4_INIT_PASSWORD` or a second command-line argument; automatic account creation requires `-Ds1a5.dbDefaultPassword=...` or `S1A5_DB_DEFAULT_PASSWORD`.
-- The GM code is source-only. The desktop build references WebView2/Newtonsoft dependencies and the console extension links against the original A4 console assemblies; those proprietary/runtime binaries, client assets, certificates, databases, and server JARs are intentionally not included. A complete standalone build from this repository alone is therefore not claimed.
-- Build and runtime behavior has not been verified from this public snapshot. Check the relevant source and dependency licenses before redistribution or deployment.
-
+不包含数据库、证书、客户端资源和原版程序集。两项 GM 编译已在 Windows 配齐外部依赖后验证；Java 构建和游戏联调未验证。

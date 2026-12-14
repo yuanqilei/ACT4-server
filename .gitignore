@@ -15,3 +15,11 @@
 **/*.bak*
 server/使用说明 - 副本.txt
 server/data/说明.txt
+**/stage/
+**/deps/
+**/modified/
+**/localtest/
+**/original/
+**/*.tls
+**/console-config.json
+**/*.ico
