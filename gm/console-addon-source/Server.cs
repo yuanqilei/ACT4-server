@@ -10,8 +10,10 @@ using System.Threading.Tasks;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
+#if !GM_BRIDGE
 using A4ServerConsole;
 using A4ServerConsole.Models;
+#endif
 using A4GmTool.Core.Services;
 using Newtonsoft.Json.Linq;
 using Org.BouncyCastle.Pkcs;
@@ -74,6 +76,7 @@ class Backend:IDisposable {
  }}}catch(Exception){}finally{lock(peers)peers.Remove(c);slots.Release();}}
  public void Dispose(){stopped=true;socket.Stop();lock(peers)foreach(var c in peers)c.Close();lock(gate)env.Close();}
 }
+#if !GM_BRIDGE
 class Host {
  [System.Runtime.InteropServices.DllImport("kernel32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)]static extern bool SetDllDirectory(string dir);
  static Backend svc;static bool test;static string root=AppDomain.CurrentDomain.BaseDirectory;
@@ -196,3 +199,4 @@ static void Smoke(ConsoleConfig c){
  if(!test)Recovery.Watch(app);app.DispatcherUnhandledException+=(s,e)=>{if(test){Console.WriteLine(e.Exception);Environment.Exit(1);}};
  return app.Run();}catch(Exception e){if(test)Console.WriteLine(e);else MessageBox.Show(e.Message);return 1;}}
 }
+#endif

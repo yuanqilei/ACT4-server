@@ -12,12 +12,13 @@ if($Bridge){
  $output='localtest/gm-bridge/GMBridge.exe'
  [void](mkdir -Force localtest/gm-bridge)
  $a=$a -replace '/target:winexe','/target:exe'
- $a+='/main:GMBridge','GMBridge.cs'
- foreach($file in 'A4GmTool.Core','A4ServerConsole','BouncyCastle.Cryptography','e_sqlite3','Microsoft.Data.Sqlite','Newtonsoft.Json','SQLitePCLRaw.batteries_v2','SQLitePCLRaw.core','SQLitePCLRaw.provider.dynamic_cdecl','System.Buffers','System.Memory','System.Numerics.Vectors','System.Runtime.CompilerServices.Unsafe'){
+ $a+='/main:GMBridge','GMBridge.cs','/define:GM_BRIDGE','Registration.cs'
+ foreach($file in 'A4GmTool.Core','BouncyCastle.Cryptography','e_sqlite3','Microsoft.Data.Sqlite','Newtonsoft.Json','SQLitePCLRaw.batteries_v2','SQLitePCLRaw.core','SQLitePCLRaw.provider.dynamic_cdecl','System.Buffers','System.Memory','System.Numerics.Vectors','System.Runtime.CompilerServices.Unsafe'){
    Copy-Item -LiteralPath "stage/$file.dll" -Destination localtest/gm-bridge
  }
  $ver=[Reflection.AssemblyName]::GetAssemblyName((Resolve-Path stage/SQLitePCLRaw.core.dll).Path).Version
  "<configuration><runtime><assemblyBinding xmlns='urn:schemas-microsoft-com:asm.v1'><dependentAssembly><assemblyIdentity name='SQLitePCLRaw.core' publicKeyToken='1488e028ca7ab535' culture='neutral'/><bindingRedirect oldVersion='0.0.0.0-$ver' newVersion='$ver'/></dependentAssembly></assemblyBinding></runtime></configuration>" | Set-Content "$output.config" -Encoding ascii
 }
-dotnet $csc @a /r:stage/A4ServerConsole.dll /r:stage/A4GmTool.Core.dll /r:stage/Newtonsoft.Json.dll /r:stage/BouncyCastle.Cryptography.dll /out:$output Server.cs Campaign.cs Recovery.cs /r:stage/SQLitePCLRaw.batteries_v2.dll /r:"$fx/System.Management.dll" Wire.cs Tls.cs Codes.cs Icons.cs /r:stage/Microsoft.Data.Sqlite.dll
+if(!$Bridge){$a+="/r:stage/A4ServerConsole.dll","Recovery.cs"}
+dotnet $csc @a /r:stage/A4GmTool.Core.dll /r:stage/Newtonsoft.Json.dll /r:stage/BouncyCastle.Cryptography.dll /out:$output Server.cs Campaign.cs /r:stage/SQLitePCLRaw.batteries_v2.dll /r:"$fx/System.Management.dll" Wire.cs Tls.cs Codes.cs Icons.cs /r:stage/Microsoft.Data.Sqlite.dll
 if($LASTEXITCODE){throw 'compile failed'}

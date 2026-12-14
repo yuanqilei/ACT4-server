@@ -36,7 +36,7 @@ Windows、PowerShell 7、.NET Framework 4.8 和带 Roslyn 的 .NET SDK。以下�
 
 ## Java 控制台使用的 GM 桥接组件
 
-在 console-addon-source/stage 中准备配套 x86 依赖。除上文 6 个 DLL，还需要 e_sqlite3、SQLitePCLRaw.core、SQLitePCLRaw.provider.dynamic_cdecl、System.Buffers、System.Memory、System.Numerics.Vectors、System.Runtime.CompilerServices.Unsafe 的 DLL。不要从不明来源下载程序集。
+在 console-addon-source/stage 中准备配套 x86 依赖。桥接构建不需要 A4ServerConsole.dll。需准备 A4GmTool.Core、Newtonsoft.Json、BouncyCastle.Cryptography、SQLitePCLRaw.batteries_v2、Microsoft.Data.Sqlite，以及 e_sqlite3、SQLitePCLRaw.core、SQLitePCLRaw.provider.dynamic_cdecl、System.Buffers、System.Memory、System.Numerics.Vectors、System.Runtime.CompilerServices.Unsafe 的 DLL。不要从不明来源下载程序集。
 
     pwsh -File ./console-addon-source/compile.ps1 -Bridge
 
@@ -44,4 +44,4 @@ Windows、PowerShell 7、.NET Framework 4.8 和带 Roslyn 的 .NET SDK。以下�
 
 启动游戏服完成首次建库后，在窗口点“启动 GM 接口”，输入至少 8 位的独立管理密码。使用 GM 管理器连接 127.0.0.1:60760，核对 GM 指纹。该组件只监听本机，远程管理需另行使用可信加密隧道。重启接口须重新输入密码。证书在 gm-bridge 下，由 Windows 当前用户保护，勿上传。正常停服后可重新启动接口做离线管理，重新开服前须关闭离线接口。
 
-桥接组件复用原 A4ServerConsole 和 A4GmTool.Core，并非这两个程序集的源码替代。完整旧控制台与新窗口不可同时操作同一个服务端。旧直链更新设置不等于 Java 网关已经实现更新分发。
+桥接组件仅保留原 A4GmTool.Core 作为业务依赖。配置和邀请码管理已由仓库源码实现，直接使用 Java 网关初始化的 gateway.db。升级时请用干净输出目录，旧输出中残留的 A4ServerConsole.dll 无需部署。直链地址仅保存到 data/gm-update-url.txt。完整旧控制台与新窗口不可同时操作同一个服务端。旧直链更新设置不等于 Java 网关已经实现更新分发。

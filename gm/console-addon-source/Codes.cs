@@ -1,9 +1,11 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
+#if !GM_BRIDGE
 using A4ServerConsole.Models;
 using A4ServerConsole.Services.Gateway;
+#endif
 using Microsoft.Data.Sqlite;
 using Newtonsoft.Json.Linq;
 partial class Codes {
@@ -15,6 +17,9 @@ partial class Codes {
  public JObject Exec(JObject b){
  var op=(string)b["op"];var code=((string)b["code"]??"").Trim().ToUpperInvariant();var ret=new JObject{{"ok",true}};
  if((string)b["kind"]=="reg"){
+#if GM_BRIDGE
+ return Registration(b,op,code);
+#else
  using(var db=new GatewayDatabase()){
  string err;if(!db.Open(cfg.DbPath,cfg.GatewayDbPath,out err))throw new Exception(err);
  switch(op){
@@ -22,7 +27,9 @@ partial class Codes {
  case "toggle":db.SetCdkRequired((bool)b["enabled"]);break;
  case "revoke":if(!db.ListCdkeys(1000).Any(x=>x.Code==code&&x.Kind=="register"&&String.IsNullOrEmpty(x.UsedBy)&&x.UsedAt==0))throw new Exception("该码已使用或不存在");db.DeleteCdkey(code);break;
  case "list":break;default:throw new Exception("操作无效");}
- ret["enabled"]=db.IsCdkRequired();ret["rows"]=JArray.FromObject(db.ListCdkeys(1000).Where(r=>r.Kind=="register").Select(r=>new{code=r.Code,status=String.IsNullOrEmpty(r.UsedBy)?"未使用":"已注册",target=r.UsedBy,time=r.UsedAt}));return ret;}}
+ ret["enabled"]=db.IsCdkRequired();ret["rows"]=JArray.FromObject(db.ListCdkeys(1000).Where(r=>r.Kind=="register").Select(r=>new{code=r.Code,status=String.IsNullOrEmpty(r.UsedBy)?"未使用":"已注册",target=r.UsedBy,time=r.UsedAt}));return ret;}
+#endif
+ }
  if((string)b["kind"]!="gift")throw new Exception("类型无效");
  using(var c=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=Path.Combine(Path.GetDirectoryName(cfg.GatewayDbPath),"gm60-rewards.db"),Pooling=false}.ToString())){
  c.Open();

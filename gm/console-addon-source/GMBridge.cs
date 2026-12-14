@@ -2,7 +2,22 @@
 using System.IO;
 using System.Net;
 using System.Text;
-using A4ServerConsole.Models;
+internal sealed class ConsoleConfig {
+    public string DbPath, GatewayDbPath, ClientDir;
+    public int GamePort;
+    private string LinkFile => Path.Combine(Path.GetDirectoryName(GatewayDbPath),"gm-update-url.txt");
+    private string link;
+    public string GatewayUpdateDir {
+        get { return link ?? (File.Exists(LinkFile) ? File.ReadAllText(LinkFile).Trim() : ""); }
+        set { link=value; }
+    }
+    public void Save() {
+        string tmp=LinkFile+"."+Guid.NewGuid().ToString("N");
+        File.WriteAllText(tmp,GatewayUpdateDir,new UTF8Encoding(false));
+        if(File.Exists(LinkFile)) File.Replace(tmp,LinkFile,null);
+        else File.Move(tmp,LinkFile);
+    }
+}
 
 internal static class GMBridge {
     [STAThread]
