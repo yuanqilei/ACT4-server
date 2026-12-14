@@ -92,7 +92,12 @@ public class NativeGmRegression {
         }
         Path pvf = Path.of(args[0]);
         check(Files.isRegularFile(pvf), "PVF 不存在：" + pvf);
+        if (args.length >= 2) {
+            System.setProperty("act4.imagepacks", args[1]);
+        }
         Path tmp = Files.createTempDirectory(Path.of("."), "native-gm-test-");
+        Files.createDirectories(tmp.resolve("sqlite"));
+        System.setProperty("org.sqlite.tmpdir", tmp.resolve("sqlite").toString());
         boolean passed = false;
         try {
             String url = "jdbc:sqlite:" + tmp.resolve("s1a5.db");
@@ -529,6 +534,72 @@ public class NativeGmRegression {
                 reject("/api/codes", "{\"kind\":\"gift\",\"op\":\"claim\",\"code\":\"" + gifts.get(1)
                         + "\",\"target\":" + characNo + "}", "无效、已使用或已过期");
 
+                // ---------------- GM 名单 ----------------
+                check(((List<?>) status.get("nativePages")).contains("gmlist"),
+                        "nativePages 含 gmlist");
+                var gm0 = ok("/api/gmlist", "{}");
+                check(((List<?>) gm0.get("rows")).isEmpty(), "初始 GM 名单应为空");
+                boolean accountListed = false;
+                for (Map<String, Object> a : (List<Map<String, Object>>) gm0.get("accounts")) {
+                    if (((Number) a.get("mId")).longValue() == mId) {
+                        accountListed = true;
+                    }
+                }
+                check(accountListed, "账号列表应包含测试账号");
+                var gmAdd = ok("/api/gmlist/add", "{\"account\":\"gmtest\",\"level\":2}");
+                check(((Number) gmAdd.get("mId")).longValue() == mId, "按账号名应解析到账号编号");
+                var gm1 = ok("/api/gmlist", "{}");
+                boolean gmRow = false;
+                for (Map<String, Object> r : (List<Map<String, Object>>) gm1.get("rows")) {
+                    if (((Number) r.get("mId")).longValue() == mId
+                            && ((Number) r.get("level")).intValue() == 2) {
+                        gmRow = true;
+                    }
+                }
+                check(gmRow, "GM 名单应写入账号与等级");
+                ok("/api/gmlist/add", "{\"account\":\"" + mId + "\",\"level\":3}");
+                reject("/api/gmlist/add", "{\"account\":\"no-such-account\"}", "账号不存在");
+                ok("/api/gmlist/remove", "{\"mId\":" + mId + "}");
+                reject("/api/gmlist/remove", "{\"mId\":" + mId + "}", "不在 GM 名单");
+
+                // ---------------- 图标 ----------------
+                if (args.length >= 2) {
+                    var icon = ok("/api/icon", "{\"id\":" + equipmentId + "}");
+                    check(Boolean.TRUE.equals(icon.get("ok")), "物品图标应渲染成功：" + icon);
+                    byte[] png = java.util.Base64.getDecoder().decode((String) icon.get("png"));
+                    check(png.length > 100 && png[0] == (byte) 0x89 && png[1] == (byte) 0x50
+                            && png[2] == (byte) 0x4E && png[3] == (byte) 0x47,
+                            "物品图标应为 PNG");
+                    @SuppressWarnings("unchecked")
+                    Map<String, Object> missingIcon =
+                            (Map<String, Object>) api.call("/api/icon",
+                                    json("{\"id\":2000000000}"));
+                    check(Boolean.FALSE.equals(missingIcon.get("ok")), "不存在的物品不应有图标");
+                    int testSkill = 0;
+                    if (scripts.skills() != null) {
+                        for (int idx : scripts.skills().entries(1).keySet()) {
+                            testSkill = idx;
+                            if (testSkill > 0) {
+                                break;
+                            }
+                        }
+                    }
+                    if (testSkill > 0) {
+                        @SuppressWarnings("unchecked")
+                        Map<String, Object> skIcon = (Map<String, Object>) api.call("/api/skill-icon",
+                                json("{\"characNo\":" + characNo + ",\"skillIndex\":" + testSkill + "}"));
+                        check(skIcon.containsKey("png"), "技能图标接口应返回 png 字段");
+                        String b64 = (String) skIcon.get("png");
+                        if (Boolean.TRUE.equals(skIcon.get("ok"))) {
+                            byte[] spng = java.util.Base64.getDecoder().decode(b64);
+                            check(spng.length > 100 && spng[0] == (byte) 0x89
+                                    && spng[1] == (byte) 0x50, "技能图标应为 PNG");
+                        } else {
+                            check(b64 != null && b64.isEmpty(), "找不到技能图标时 png 应为空");
+                        }
+                    }
+                }
+
                 // 写前备份已生成且带 COMPLETE
                 long backups;
                 try (var stream = Files.list(tmp.resolve("backups"))) {
@@ -538,10 +609,10 @@ public class NativeGmRegression {
                             .count();
                 }
                 check(backups >= 4, "应生成写前备份，实际 " + backups);
-                System.out.println("PASS native GM inventory+character+skills+quests+cdk: read, "
+                System.out.println("PASS native GM inventory+character+skills+quests+cdk+gmlist+icons: read, "
                         + "add/merge, equip edit, delete, validation, ownership, online guard, level/sp/"
                         + "money/cera/winpoint/fatigue/class, skill set, quest ready/clear/force/"
-                        + "materials, campaign/gift codes, backups=" + backups);
+                        + "materials, campaign/gift codes, gm manifest, item icon PNG, backups=" + backups);
             }
             passed = true;
         } finally {

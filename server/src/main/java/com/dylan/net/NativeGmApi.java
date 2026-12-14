@@ -16,6 +16,8 @@ final class NativeGmApi {
     private final NativeGmSkill skillAdmin;
     private final NativeGmQuest questAdmin;
     private final NativeGmCodes codeAdmin;
+    private final NativeGmGmList gmList;
+    private final NativeGmIcons icons;
 
     /** 业务校验失败：消息可以直接回给 GM 客户端。 */
     static final class Reject extends RuntimeException {
@@ -33,6 +35,8 @@ final class NativeGmApi {
         this.skillAdmin=new NativeGmSkill(store,scripts,data);
         this.questAdmin=new NativeGmQuest(store,scripts,data);
         this.codeAdmin=new NativeGmCodes(store,scripts,data);
+        this.gmList=new NativeGmGmList(store,data);
+        this.icons=new NativeGmIcons(scripts,data);
     }
 
     static int number(JsonObject body,String key,int max) {
@@ -57,7 +61,7 @@ final class NativeGmApi {
             case "/api/status" -> Map.of("ok",true,"dbReady",true,"accountsOnly",true,
                     "nativeGm",true,"serverUp",true,"gamePort",ServerConfig.PORT,
                     "autoDetect",true,"inGameCount",com.dylan.game.SessionRegistry.playing().size(),
-                    "nativePages",List.of("inventory","character","skills","quest","gift"));
+                    "nativePages",List.of("inventory","character","skills","quest","gift","gmlist"));
             case "/api/log" -> Map.of("log",List.of());
             case "/api/accounts" -> Map.of("ok",true,"rows",query(
                     "SELECT m_id AS id,user_id AS user,cera AS points FROM member_info ORDER BY m_id DESC LIMIT 1000",0));
@@ -77,6 +81,11 @@ final class NativeGmApi {
             case "/api/quests/clear" -> questAdmin.clear(body);
             case "/api/quests/force" -> questAdmin.force(body);
             case "/api/quests/materials" -> questAdmin.materials(body);
+            case "/api/gmlist" -> gmList.list(body);
+            case "/api/gmlist/add" -> gmList.add(body);
+            case "/api/gmlist/remove" -> gmList.remove(body);
+            case "/api/icon" -> icons.itemIcon(body);
+            case "/api/skill-icon" -> icons.skillIcon(body);
             case "/api/codes" -> kind(body,"gift") ? codeAdmin.gift(body) : registrations(body);
             case "/api/campaign" -> codeAdmin.campaign(body);
             case "/api/inventory" -> inventory.inventory(body);

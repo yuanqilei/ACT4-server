@@ -134,7 +134,7 @@ class Client:Form {
  if(path=="/logout"){link?.Dispose();result=new JObject{{"ok",true}};}
  else if(test&&link==null){Console.WriteLine(req.Method+" "+path);if(path=="/api/codes"&&(string)b["op"]=="list")posts++;result=JObject.Parse("{authenticated:true,csrfToken:'test',characters:[],ok:true,rows:[],enabled:true}");}
  else {var session=link;result=await Task.Run(()=>session.Call(path,b));if(test&&path=="/api/codes"&&(bool?)result["ok"]==true)posts++;}
- bool png=path=="/api/icon"&&!string.IsNullOrEmpty((string)result["png"]);
+ bool png=(path=="/api/icon"||path=="/api/skill-icon")&&!string.IsNullOrEmpty((string)result["png"]);
  var bytes=png?Convert.FromBase64String((string)result["png"]):Encoding.UTF8.GetBytes(result.ToString(Newtonsoft.Json.Formatting.None));
  e.Response=core.Environment.CreateWebResourceResponse(new MemoryStream(bytes),200,"OK","Cache-Control: no-store\r\nContent-Type: "+(png?"image/png":"application/json; charset=utf-8"));
  }catch(Exception ex){if(test)Console.WriteLine(ex);try{e.Response=core.Environment.CreateWebResourceResponse(new MemoryStream(Encoding.UTF8.GetBytes("{\"error\":\"连接中断，请重新登录。写操作请先核对结果。\"}")),503,"Disconnected","Content-Type: application/json");}catch{}}
