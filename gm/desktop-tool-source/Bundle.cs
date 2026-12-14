@@ -4,14 +4,16 @@ using System.Linq;
 using System.Reflection;
 using System.Windows.Forms;
 using System.Drawing;
+#if !CORE_ONLY
 using A4ServerConsole.Models;
 using A4ServerConsole.Services;
+#endif
 class Bundle{
  static Assembly self=typeof(Bundle).Assembly;
  public static byte[] Read(string name){using(var s=self.GetManifestResourceStream(name))using(var m=new MemoryStream()){s.CopyTo(m);return m.ToArray();}}
  [STAThread]static void Main(string[] args){
  try{
- AppDomain.CurrentDomain.AssemblyResolve+=(s,e)=>{var n=new AssemblyName(e.Name).Name;if(n=="A4ServerConsole"||n=="Newtonsoft.Json"||n=="Microsoft.Web.WebView2.Core"||n=="Microsoft.Web.WebView2.WinForms")return Assembly.Load(Read(n));return null;};
+ AppDomain.CurrentDomain.AssemblyResolve+=(s,e)=>{var n=new AssemblyName(e.Name).Name;if(n=="A4ServerConsole" && self.GetManifestResourceInfo(n)==null)return null;if(n=="A4ServerConsole"||n=="Newtonsoft.Json"||n=="Microsoft.Web.WebView2.Core"||n=="Microsoft.Web.WebView2.WinForms")return Assembly.Load(Read(n));return null;};
  var dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"XianRen60","Runtime",self.ManifestModule.ModuleVersionId.ToString());
  if(args.Contains("--ui-test"))dir=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"cache");try{Directory.CreateDirectory(dir);}catch(UnauthorizedAccessException){dir=Path.Combine(Path.GetTempPath(),"XR60-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(dir);}string file=Path.Combine(dir,"WebView2Loader.dll");var data=Read("loader");
  if(!File.Exists(file))File.WriteAllBytes(file,data);
@@ -19,6 +21,9 @@ class Bundle{
  Client.Run(args,dir);
  }catch(Exception ex){if(args.Contains("--ui-test")){Console.WriteLine(ex);Environment.Exit(1);}else MessageBox.Show(ex.Message);}
  }
+#if CORE_ONLY
+ public static void Build(string host,bool test){MessageBox.Show("独立版不含登录器模板，请使用完整版。");}
+#else
  public static void Build(string host,bool test){
  using(var f=new Form{Text="生成配套登录器",ClientSize=new Size(560,586),StartPosition=FormStartPosition.CenterParent,Font=new Font("Microsoft YaHei UI",10),FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false}){
  var c=new ConsoleConfig();int y=16;
@@ -48,6 +53,5 @@ class Bundle{
  ok.Click+=delegate{try{Generate();}catch(Exception ex){MessageBox.Show(f,ex.Message);}};
  if(!test)f.ShowDialog();else{path.Text=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,Guid.NewGuid().ToString());Generate();if(!File.Exists(Path.Combine(path.Text,"仙人60启动器.exe"))||!File.Exists(Path.Combine(path.Text,"仙人60启动器.exe.config"))||LauncherBuilder.GetExistingOutputFiles(path.Text).Length!=4)throw new Exception("missing files");Console.WriteLine("PASS launcher "+path.Text);}
  }}
+#endif
 }
-
-

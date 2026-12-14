@@ -110,6 +110,9 @@ class Client:Form {
  await core.ExecuteScriptAsync("let zz=new Image();zz.id='verifyIcon';document.body.append(zz);zz.src='/api/icon/?id=3602';");
  await Task.Delay(900);var width=await core.ExecuteScriptAsync("document.getElementById('verifyIcon').naturalWidth");Console.WriteLine("icon width="+width);if(active!="\"1\""||int.Parse(width)<1)Environment.Exit(4);}
  Environment.Exit(v.Contains("true,true,true")&&v.Contains("function")&&posts>=2?0:1);}catch(Exception x){Fail(x);}};
+#if CORE_ONLY
+ await core.AddScriptToExecuteOnDocumentCreatedAsync("window.gmCoreOnly=true;");
+#endif
  core.Navigate(origin+"index.html");
  }
  int posts;
@@ -139,9 +142,3 @@ class Client:Form {
  }
  [STAThread]public static void Run(string[] args,string dir){CoreWebView2Environment.SetLoaderDllFolderPath(dir);Application.EnableVisualStyles();Application.Run(new Client(args.Contains("--ui-test")&&File.Exists(Path.Combine(root,"test.flag"))));}
 }
-
-
-
-
-
-

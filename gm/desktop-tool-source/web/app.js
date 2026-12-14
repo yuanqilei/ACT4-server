@@ -1944,6 +1944,7 @@ boot().catch(e => toast('GM 页面初始化失败：' + e.message, 'error'));
 ;(()=>{
 const p=document.querySelector('.page[data-page=environment]')
 const b=document.createElement('button')
+if(window.gmCoreOnly)return;
 b.className='btn btn-primary';b.textContent='生成配套登录器';b.id='makeLauncher';b.onclick=()=>window.chrome.webview.postMessage('launcher')
 const box=document.createElement('div');box.className='panel xr';box.append(b,'　配置游戏地址、网关、区服和输出目录');p.prepend(box)
 })()
