@@ -27,7 +27,7 @@ final class GatewayData {
         }
     }
 
-    Connection open() throws SQLException {
+    private Connection open() throws SQLException {
         Connection c = DriverManager.getConnection(game);
         try (var q = c.prepareStatement("ATTACH DATABASE ? AS gw")) {
             q.setString(1,dir.resolve("gateway.db").toString());
@@ -56,11 +56,6 @@ final class GatewayData {
             q.executeUpdate();
             return code;
         }
-    }
-
-    /** 旧版单项兑换码库（gm60-rewards.db），与兼容桥接共用同一份数据。 */
-    Connection openRewards() throws SQLException {
-        return DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("gm60-rewards.db"));
     }
 
     boolean register(String user,String password,String code) throws SQLException {
@@ -140,28 +135,6 @@ final class GatewayData {
                      var s=check.createStatement(); var result=s.executeQuery("PRAGMA quick_check")) {
                     if (!result.next() || !"ok".equals(result.getString(1))) throw new SQLException("快照校验失败");
                 }
-            }
-        }
-        Files.createFile(folder.resolve("COMPLETE"));
-        return folder;
-    }
-
-    /**
-     * 单次写库前的整库快照（只备份主库）。先 VACUUM INTO 生成独立文件并 quick_check，
-     * 校验通过才写 COMPLETE 标记；调用方必须确认文件成功后才允许继续写库。
-     */
-    synchronized Path backupBeforeWrite() throws Exception {
-        var base = Files.createDirectories(dir.resolve("backups"));
-        var folder = Files.createTempDirectory(base, "write-");
-        Path file = folder.resolve("s1a5.db");
-        try (var c = open(); var q = c.prepareStatement("VACUUM main INTO ?")) {
-            q.setString(1, file.toString());
-            q.execute();
-        }
-        try (var check = DriverManager.getConnection("jdbc:sqlite:" + file);
-             var s = check.createStatement(); var result = s.executeQuery("PRAGMA quick_check")) {
-            if (!result.next() || !"ok".equals(result.getString(1))) {
-                throw new SQLException("写前备份校验失败");
             }
         }
         Files.createFile(folder.resolve("COMPLETE"));

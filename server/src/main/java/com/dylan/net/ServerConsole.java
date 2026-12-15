@@ -21,25 +21,6 @@ public final class ServerConsole {
     private final JButton backup = new JButton("立即备份");
     private final JButton gm = new JButton("启动 GM 接口");
     private Process managed, bridge;
-    private final JButton nativeBtn=new JButton("启动 Java GM");
-    private boolean nativeOn;
-
-    private void nativeClick() {
-        if(nativeOn) { send("gm-close"); return; }
-        if(bridge!=null && bridge.isAlive()) return;
-        var field=new JPasswordField(22);
-        if(JOptionPane.showConfirmDialog(window,field,"原生 GM 密码（8–128 位）",
-                JOptionPane.OK_CANCEL_OPTION)!=JOptionPane.OK_OPTION) return;
-        char[] pass=field.getPassword();
-        try {
-            if(pass.length<8 || pass.length>128 || new String(pass).isBlank()) {
-                JOptionPane.showMessageDialog(window,"请输入 8–128 位非空密码"); return;
-            }
-            nativeBtn.setEnabled(false);
-            gm.setEnabled(false);
-            send("gm-open "+new String(pass));
-        } finally { java.util.Arrays.fill(pass,'\0'); field.setText(""); }
-    }
 
     private void send(String command) {
         try {
@@ -67,7 +48,7 @@ public final class ServerConsole {
             Process p = process
                     .redirectErrorStream(true).start();
             bridge = p;
-            gm.setText("关闭兼容桥接");
+            gm.setText("关闭 GM 接口");
             Thread.ofVirtual().start(() -> {
                 try (var in = p.inputReader(UTF_8)) {
                     String line;
@@ -77,7 +58,7 @@ public final class ServerConsole {
                     }
                 } catch (IOException ignored) {}
                 p.onExit().thenRun(() -> SwingUtilities.invokeLater(() -> {
-                    if (bridge==p) { bridge=null; gm.setText("启动兼容桥接"); }
+                    if (bridge==p) { bridge=null; gm.setText("启动 GM 接口"); }
                     logs.append("GM 接口退出码 "+p.exitValue()+"\n");
                 }));
             });
@@ -101,11 +82,9 @@ public final class ServerConsole {
         bar.add(new JLabel("下发 IPv4"));
         bar.add(address);
         bar.add(remote);
-        for (var b : List.of(invite,backup,gm,nativeBtn)) { actions.add(b); b.setEnabled(false); }
+        for (var b : List.of(invite,backup,gm)) { actions.add(b); b.setEnabled(false); }
         invite.addActionListener(e -> send("invite"));
         backup.addActionListener(e -> send("backup"));
-        gm.setText("启动兼容桥接");
-        nativeBtn.addActionListener(e -> nativeClick());
         gm.addActionListener(e -> toggleGM());
         JPanel controls = new JPanel(new GridLayout(2,1));
         controls.add(bar);
@@ -145,7 +124,7 @@ public final class ServerConsole {
             for (var old : stop.getActionListeners()) stop.removeActionListener(old);
             stop.addActionListener(e -> {
                 try {
-                    for (var b : List.of(invite,backup,gm,nativeBtn)) b.setEnabled(false);
+                    for (var b : List.of(invite,backup,gm)) b.setEnabled(false);
                     if (bridge != null && bridge.isAlive()) toggleGM();
                     requestStop(child);
                     stop.setEnabled(false);
@@ -161,13 +140,7 @@ public final class ServerConsole {
                             if (READY.equals(msg) && child.isAlive()) {
                                 state.setText("游戏服运行中，PID " + child.pid());
                                 stop.setEnabled(true);
-                                for (var b : List.of(invite,backup,gm,nativeBtn)) b.setEnabled(true);
-                            }
-                            if(msg.startsWith("ACT4_GM_")) {
-                                nativeOn=msg.startsWith("ACT4_GM_READY");
-                                nativeBtn.setText(nativeOn?"关闭 Java GM":"启动 Java GM");
-                                nativeBtn.setEnabled(stop.isEnabled());
-                                gm.setEnabled(!nativeOn && stop.isEnabled());
+                                for (var b : List.of(invite,backup,gm)) b.setEnabled(true);
                             }
                             if (msg.startsWith("ACT4_INVITE:")) {
                                 JOptionPane.showMessageDialog(window,new JTextField(msg.substring(12)),"一次性邀请码",JOptionPane.INFORMATION_MESSAGE);
@@ -182,10 +155,8 @@ public final class ServerConsole {
                 child.onExit().thenRun(() -> SwingUtilities.invokeLater(() -> {
                     stop.setEnabled(false);
                     if (bridge!=null && bridge.isAlive()) toggleGM();
-                    for (var b : List.of(invite,backup,gm,nativeBtn)) b.setEnabled(false);
+                    for (var b : List.of(invite,backup,gm)) b.setEnabled(false);
                     gm.setEnabled(Files.isRegularFile(Path.of("data","s1a5.db")) && Files.isRegularFile(Path.of("data","gateway.db")));
-                    nativeOn=false;
-                    nativeBtn.setText("启动 Java GM");
                     address.setEnabled(true);
                     remote.setEnabled(true);
                     start.setEnabled(true);
@@ -217,12 +188,10 @@ public final class ServerConsole {
     public static void main(String[] args) throws Exception {
         if (args.length == 1 && "--child".equals(args[0])) {
             try (var gateway = new LocalGateway(Integer.getInteger("act4.localPort",8188)); var tls = LoginTls.open()) {
-                new GameServer(ServerConfig.PORT).run((store,scripts) -> {
-
+                new GameServer(ServerConfig.PORT).run(store -> {
                     GatewayData data;
                     try { data = new GatewayData(ServerConfig.DB_URL); }
                     catch (java.sql.SQLException e) { throw new IllegalStateException("网关数据库初始化失败",e); }
-                    var nativeGm=new NativeGm(new NativeGmApi(store,scripts,data));
                     gateway.start(store,data);
                     if (tls != null) tls.start(store,data);
                     var timer=java.util.concurrent.Executors.newSingleThreadScheduledExecutor(Thread.ofVirtual().factory());
@@ -237,14 +206,6 @@ public final class ServerConsole {
                             var input = new BufferedReader(new InputStreamReader(System.in, UTF_8));
                             String line;
                             while ((line = input.readLine()) != null && !"stop".equals(line)) {
-                                if(line.startsWith("gm-open ")) {
-                                    try { nativeGm.start(line.substring(8)); }
-                                    catch(Exception e) { System.err.println("ACT4_GM_ERROR 请检查密码、JDK keytool 和端口 60760："+e.getClass().getSimpleName()); }
-                                }
-                                if("gm-close".equals(line)) {
-                                    nativeGm.close();
-                                    System.out.println("ACT4_GM_CLOSED");
-                                }
                                 if ("backup".equals(line)) timer.execute(snapshot);
                                 if ("invite".equals(line)) {
                                     try { System.out.println("ACT4_INVITE:"+data.invite()); }
@@ -252,7 +213,6 @@ public final class ServerConsole {
                                 }
                             }
                         } catch (IOException ignored) {}
-                        nativeGm.close();
                         timer.shutdown();
                         try { timer.awaitTermination(30,java.util.concurrent.TimeUnit.SECONDS); }
                         catch (InterruptedException ex) { Thread.currentThread().interrupt(); }

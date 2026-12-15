@@ -764,35 +764,6 @@ public final class GameScripts implements Closeable {
         return Optional.of(parsed);
     }
 
-    /** 物品脚本原文（给图标等未进 ItemScript 记录的字段用）。 */
-    public Optional<String> itemScriptText(int itemId) {
-        String path = itemPaths.get(itemId);
-        if (path == null) {
-            return Optional.empty();
-        }
-        try {
-            return Optional.of(archive.readText(path));
-        } catch (RuntimeException e) {
-            return Optional.empty();
-        }
-    }
-
-    /** 技能脚本原文（图标等字段用）。 */
-    public Optional<String> skillScriptText(int job, int skillId) {
-        if (skills == null) {
-            return Optional.empty();
-        }
-        String path = skills.entries(job).get(skillId);
-        if (path == null) {
-            return Optional.empty();
-        }
-        try {
-            return Optional.of(archive.readText(path));
-        } catch (RuntimeException e) {
-            return Optional.empty();
-        }
-    }
-
     public int itemCount() {
         return itemPaths.size();
     }

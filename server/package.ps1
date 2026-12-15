@@ -7,7 +7,7 @@ $jar = Get-Item "$PSScriptRoot/target/s1a5-0.1.0-SNAPSHOT-all.jar"
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip = [IO.Compression.ZipFile]::OpenRead($jar.FullName)
 try {
-    foreach ($entry in 'META-INF/MANIFEST.MF','com/dylan/tools/InitDb.class','com/dylan/game/CharacterService.class','org/sqlite/JDBC.class','com/dylan/net/LoginClient.class','com/dylan/net/ServerConsole.class','com/dylan/net/GatewayData.class','com/dylan/net/NativeGm.class','com/google/gson/Gson.class') {
+    foreach ($entry in 'META-INF/MANIFEST.MF','com/dylan/tools/InitDb.class','com/dylan/game/CharacterService.class','org/sqlite/JDBC.class','com/dylan/net/LoginClient.class','com/dylan/net/ServerConsole.class','com/dylan/net/GatewayData.class') {
         if (!$zip.GetEntry($entry)) { throw "Missing entry: $entry" }
     }
 } finally { $zip.Dispose() }
